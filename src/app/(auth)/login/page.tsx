@@ -17,21 +17,15 @@ import {
   secondaryLinkClass,
 } from "@/components/formStyles";
 
-type FormState = {
-  email: string;
-  password: string;
-};
+import type { LoginFieldErrors, LoginFieldKey, LoginForm } from "@/types";
 
-type FieldKey = keyof FormState;
-type FieldErrors = Partial<Record<FieldKey, string[]>>;
-
-const initialState: FormState = {
+const initialState: LoginForm = {
   email: "",
   password: "",
 };
 
-function validate(form: FormState): FieldErrors {
-  const errors: FieldErrors = {};
+function validate(form: LoginForm): LoginFieldErrors {
+  const errors: LoginFieldErrors = {};
 
   const email = form.email.trim();
   if (!email) {
@@ -49,12 +43,12 @@ function validate(form: FormState): FieldErrors {
 
 export default function LoginPage() {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(initialState);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [form, setForm] = useState<LoginForm>(initialState);
+  const [errors, setErrors] = useState<LoginFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const setField = (field: FieldKey, value: string) => {
+  const setField = (field: LoginFieldKey, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setFormError(null);
     // Clear the field's error as soon as the user starts fixing it.
@@ -105,7 +99,7 @@ export default function LoginPage() {
     console.log("Google login clicked");
   };
 
-  const fieldError = (field: FieldKey) =>
+  const fieldError = (field: LoginFieldKey) =>
     errors[field] ? (
       <ul id={`${field}-error`} className={errorListClass}>
         {errors[field]!.map((message) => (
@@ -114,7 +108,7 @@ export default function LoginPage() {
       </ul>
     ) : null;
 
-  const inputProps = (field: FieldKey) => ({
+  const inputProps = (field: LoginFieldKey) => ({
     "aria-invalid": errors[field] ? true : undefined,
     "aria-describedby": errors[field] ? `${field}-error` : undefined,
   });

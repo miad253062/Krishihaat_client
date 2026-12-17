@@ -41,6 +41,13 @@ export const auth = betterAuth({
         required: false,
         input: true,
       },
+      // Profile page address fields (updated via authClient.updateUser).
+      upazila: {
+        type: "string",
+        defaultValue: "",
+        required: false,
+        input: true,
+      },
       farmName: {
         type: "string",
         defaultValue: "",

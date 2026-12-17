@@ -1,0 +1,98 @@
+// All 64 districts of Bangladesh, grouped by division.
+// Shared by the register form (operator district) and the profile page.
+export const districtsByDivision = [
+  {
+    division: "Barishal",
+    districts: [
+      "Barguna",
+      "Barishal",
+      "Bhola",
+      "Jhalokati",
+      "Patuakhali",
+      "Pirojpur",
+    ],
+  },
+  {
+    division: "Chattogram",
+    districts: [
+      "Bandarban",
+      "Brahmanbaria",
+      "Chandpur",
+      "Chattogram",
+      "Cox's Bazar",
+      "Cumilla",
+      "Feni",
+      "Khagrachhari",
+      "Lakshmipur",
+      "Noakhali",
+      "Rangamati",
+    ],
+  },
+  {
+    division: "Dhaka",
+    districts: [
+      "Dhaka",
+      "Faridpur",
+      "Gazipur",
+      "Gopalganj",
+      "Kishoreganj",
+      "Madaripur",
+      "Manikganj",
+      "Munshiganj",
+      "Narayanganj",
+      "Narsingdi",
+      "Rajbari",
+      "Shariatpur",
+      "Tangail",
+    ],
+  },
+  {
+    division: "Khulna",
+    districts: [
+      "Bagerhat",
+      "Chuadanga",
+      "Jashore",
+      "Jhenaidah",
+      "Khulna",
+      "Kushtia",
+      "Magura",
+      "Meherpur",
+      "Narail",
+      "Satkhira",
+    ],
+  },
+  {
+    division: "Mymensingh",
+    districts: ["Jamalpur", "Mymensingh", "Netrakona", "Sherpur"],
+  },
+  {
+    division: "Rajshahi",
+    districts: [
+      "Bogura",
+      "Chapainawabganj",
+      "Joypurhat",
+      "Naogaon",
+      "Natore",
+      "Pabna",
+      "Rajshahi",
+      "Sirajganj",
+    ],
+  },
+  {
+    division: "Rangpur",
+    districts: [
+      "Dinajpur",
+      "Gaibandha",
+      "Kurigram",
+      "Lalmonirhat",
+      "Nilphamari",
+      "Panchagarh",
+      "Rangpur",
+      "Thakurgaon",
+    ],
+  },
+  {
+    division: "Sylhet",
+    districts: ["Habiganj", "Moulvibazar", "Sunamganj", "Sylhet"],
+  },
+] as const;

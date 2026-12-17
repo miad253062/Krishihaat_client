@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import type { MenuUser } from "@/types";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -8,15 +10,8 @@ import { createPortal } from "react-dom";
 // document.body — the sticky header uses backdrop-blur, which makes it a
 // containing block for fixed descendants, so the modal must live outside it).
 //
-// The Dashboard / Profile / Sign out actions are UI-only placeholders for
-// now (console.log) — wiring them needs permission + pages to exist.
-
-type MenuUser = {
-  name?: string | null;
-  email?: string | null;
-  image?: string | null;
-  role?: string | null;
-};
+// Profile navigates to /profile. Dashboard and Sign out are still UI-only
+// placeholders (console.log) until they're wired with permission.
 
 const placeholder = (label: string) => () => {
   console.log(`[KrishiHaat] ${label} clicked`);
@@ -71,6 +66,7 @@ function MenuItem({
 
 // Shared body: identity header (name, email, role) + actions.
 function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }) {
+  const router = useRouter();
   const role = user.role?.trim() || "";
   const roleLabel = role
     ? role.charAt(0).toUpperCase() + role.slice(1)
@@ -124,7 +120,7 @@ function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }
         </MenuItem>
         <MenuItem
           onClick={() => {
-            placeholder("Profile")();
+            router.push("/profile");
             onClose();
           }}
         >

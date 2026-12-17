@@ -57,6 +57,7 @@ Single Next.js 16 (App Router) app — no monorepo, no workspaces. All source li
 - Server config: `src/app/lib/auth.ts` — better-auth with `@better-auth/mongo-adapter`. **Server-only**: the Mongo client is created at module scope; never import this file in a client component. `emailAndPassword.enabled` is **false by default** (it is set to `true` here), and `minPasswordLength` defaults to 8 (set to `6` to match the register form's rule). The DB is selected explicitly via `client.db('krishihaat')` — the connection string's default DB is *not* used (deliberately moved off the shared `test` DB); don't "simplify" it back to `client.db()`. `databaseHooks.user.create.before` sanitizes the sign-up `role` (anything but `operator` → `user`) — required, it's a privilege-escalation guard.
 - Route handler: `src/app/api/auth/[...all]/route.ts` — the single catch-all better-auth endpoint (`toNextJsHandler`).
 - Avatars: the register form optionally uploads a photo to ImgBB (`src/app/lib/imgbb.ts` → `NEXT_PUBLIC_IMGBB_API_KEY`) and passes the URL as `image` to `signUp.email`. `Navbar` shows it via `useSession()`; when there's no image it shows the first letter of the user's name instead.
+- Profile page: `src/app/profile/page.tsx` — logged-in users edit name, address (district/upazila + delivery line) and photo via `authClient.updateUser`. `upazila` is an `additionalField` in `auth.ts` (keep `input: true`); the delivery line maps to the `address` field; `email` is display-only (the server rejects updating it). The 64-district list is shared in `src/app/lib/districts.ts`.
 - Client: `src/app/lib/auth-client.ts` — a single `authClient` (the `signIn`/`signUp`/`useSession` exports are destructured from it). It intentionally passes **no `baseURL`**: in the browser better-auth resolves it to `window.location.origin`, so it works on any host. Don't add `process.env.BETTER_AUTH_URL` here — non-`NEXT_PUBLIC_` vars aren't inlined into client bundles and would hardcode `localhost:3000` in production.
 
 ## Tailwind CSS v4
@@ -68,6 +69,7 @@ The site is **light-mode only**: `globals.css` sets `color-scheme: light` and re
 ## Other
 
 - Path alias: `@/*` → `src/*` (tsconfig `paths`).
+- Types: all shared types live in **`src/types/index.ts`** — import them via `@/types` (e.g. `RegisterForm`, `ProfileUser`, `MenuUser`, `Role`, `FieldErrors<K>`); don't re-declare the same shapes per page.
 - Toasts: **react-toastify** — `src/components/Toast.tsx` is a thin client wrapper around `<ToastContainer />` (mounted in the root layout, so toasts survive `router.push()` navigation; its CSS is imported there). Call `toast.success("...")` from `toast` (`react-toastify`) in any client code — don't build a custom toast.
 - Commit `AGENTS.md` along with your work — `next dev` regenerates the marked blocks above and leaves the tree dirty otherwise.
 - Next.js 16 differs from older versions; bundled docs live at `node_modules/next/dist/docs/` (see the block above).

@@ -16,121 +16,16 @@ import {
   primaryButtonClass,
   secondaryLinkClass,
 } from "@/components/formStyles";
+import { districtsByDivision } from "@/app/lib/districts";
 
-// All 64 districts of Bangladesh, grouped by division.
-const districtsByDivision = [
-  {
-    division: "Barishal",
-    districts: [
-      "Barguna",
-      "Barishal",
-      "Bhola",
-      "Jhalokati",
-      "Patuakhali",
-      "Pirojpur",
-    ],
-  },
-  {
-    division: "Chattogram",
-    districts: [
-      "Bandarban",
-      "Brahmanbaria",
-      "Chandpur",
-      "Chattogram",
-      "Cox's Bazar",
-      "Cumilla",
-      "Feni",
-      "Khagrachhari",
-      "Lakshmipur",
-      "Noakhali",
-      "Rangamati",
-    ],
-  },
-  {
-    division: "Dhaka",
-    districts: [
-      "Dhaka",
-      "Faridpur",
-      "Gazipur",
-      "Gopalganj",
-      "Kishoreganj",
-      "Madaripur",
-      "Manikganj",
-      "Munshiganj",
-      "Narayanganj",
-      "Narsingdi",
-      "Rajbari",
-      "Shariatpur",
-      "Tangail",
-    ],
-  },
-  {
-    division: "Khulna",
-    districts: [
-      "Bagerhat",
-      "Chuadanga",
-      "Jashore",
-      "Jhenaidah",
-      "Khulna",
-      "Kushtia",
-      "Magura",
-      "Meherpur",
-      "Narail",
-      "Satkhira",
-    ],
-  },
-  {
-    division: "Mymensingh",
-    districts: ["Jamalpur", "Mymensingh", "Netrakona", "Sherpur"],
-  },
-  {
-    division: "Rajshahi",
-    districts: [
-      "Bogura",
-      "Chapainawabganj",
-      "Joypurhat",
-      "Naogaon",
-      "Natore",
-      "Pabna",
-      "Rajshahi",
-      "Sirajganj",
-    ],
-  },
-  {
-    division: "Rangpur",
-    districts: [
-      "Dinajpur",
-      "Gaibandha",
-      "Kurigram",
-      "Lalmonirhat",
-      "Nilphamari",
-      "Panchagarh",
-      "Rangpur",
-      "Thakurgaon",
-    ],
-  },
-  {
-    division: "Sylhet",
-    districts: ["Habiganj", "Moulvibazar", "Sunamganj", "Sylhet"],
-  },
-] as const;
+import type {
+  RegisterFieldErrors,
+  RegisterFieldKey,
+  RegisterForm,
+  Role,
+} from "@/types";
 
-type Role = "user" | "operator";
-
-type FormState = {
-  name: string;
-  email: string;
-  password: string;
-  phone: string;
-  district: string;
-  role: Role;
-  farmName: string;
-};
-
-type FieldKey = Exclude<keyof FormState, "role">;
-type FieldErrors = Partial<Record<FieldKey, string[]>>;
-
-const initialState: FormState = {
+const initialState: RegisterForm = {
   name: "",
   email: "",
   password: "",
@@ -140,8 +35,8 @@ const initialState: FormState = {
   farmName: "",
 };
 
-function validate(form: FormState): FieldErrors {
-  const errors: FieldErrors = {};
+function validate(form: RegisterForm): RegisterFieldErrors {
+  const errors: RegisterFieldErrors = {};
 
   if (!form.name.trim()) {
     errors.name = ["Full name is required"];
@@ -228,8 +123,8 @@ function RoleOption({
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(initialState);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [form, setForm] = useState<RegisterForm>(initialState);
+  const [errors, setErrors] = useState<RegisterFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -302,7 +197,7 @@ export default function RegisterPage() {
     setAvatarError(null);
   };
 
-  const setField = (field: FieldKey, value: string) => {
+  const setField = (field: RegisterFieldKey, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setFormError(null);
     // Clear the field's error as soon as the user starts fixing it.
@@ -382,7 +277,7 @@ export default function RegisterPage() {
     }
   };
 
-  const fieldError = (field: FieldKey) =>
+  const fieldError = (field: RegisterFieldKey) =>
     errors[field] ? (
       <ul id={`${field}-error`} className={errorListClass}>
         {errors[field]!.map((message) => (
@@ -391,7 +286,7 @@ export default function RegisterPage() {
       </ul>
     ) : null;
 
-  const inputProps = (field: FieldKey) => ({
+  const inputProps = (field: RegisterFieldKey) => ({
     "aria-invalid": errors[field] ? true : undefined,
     "aria-describedby": errors[field] ? `${field}-error` : undefined,
   });

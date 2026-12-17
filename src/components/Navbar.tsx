@@ -8,6 +8,7 @@ import { useState } from "react";
 import logo from "@/assets/images/logo.png";
 import { useSession } from "@/app/lib/auth-client";
 import UserMenu from "@/components/UserMenu";
+import type { AvatarUser } from "@/types";
 
 // Public navigation. Add an "AI Assistant" entry here once that page exists.
 const navLinks = [
@@ -23,11 +24,7 @@ const registerClasses =
   "rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700";
 
 // Logged-in badge: the ImgBB-uploaded photo, or the first letter of the name.
-function UserAvatar({
-  user,
-}: {
-  user: { name?: string | null; image?: string | null };
-}) {
+function UserAvatar({ user }: { user: AvatarUser }) {
   if (user.image) {
     return (
       // The image URL host is arbitrary (ImgBB today, Google later), so

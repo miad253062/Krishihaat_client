@@ -1,3 +1,5 @@
+import type { ImgbbUploadResponse } from "@/types";
+
 // Uploads an image to ImgBB and returns the hosted URL (stored on the user
 // document as `image` by better-auth's sign-up).
 //
@@ -21,11 +23,9 @@ export async function uploadToImgbb(file: File): Promise<string> {
     { method: "POST", body: formData }
   );
 
-  const json = (await response.json().catch(() => null)) as {
-    success?: boolean;
-    data?: { url?: string; display_url?: string };
-    error?: { message?: string };
-  } | null;
+  const json = (await response.json().catch(() => null)) as
+    | ImgbbUploadResponse
+    | null;
 
   if (!response.ok || !json?.success) {
     throw new Error(
