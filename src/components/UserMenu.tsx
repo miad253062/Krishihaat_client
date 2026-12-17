@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { MenuUser } from "@/types";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { authClient } from "@/app/lib/auth-client";
 
 // Account menu shown in the Navbar for logged-in users.
 // Desktop: anchored dropdown. Mobile: centered modal (portalled to
@@ -64,7 +65,6 @@ function MenuItem({
   );
 }
 
-// Shared body: identity header (name, email, role) + actions.
 function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }) {
   const router = useRouter();
   const role = user.role?.trim() || "";
@@ -146,10 +146,12 @@ function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }
       <div className="border-t border-zinc-100 px-2 py-2">
         <MenuItem
           danger
-          onClick={() => {
-            placeholder("Sign out")();
-            onClose();
-          }}
+          onClick={async () => {
+      await authClient.signOut();
+      onClose();
+      router.push("/login");
+      router.refresh();
+    }}
         >
           <svg
             className="h-4 w-4 shrink-0"

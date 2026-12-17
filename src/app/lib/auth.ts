@@ -9,10 +9,15 @@ export const auth = betterAuth({
   database: mongodbAdapter(db, {
     client,
   }),
+  baseURL: process.env.BETTER_AUTH_URL, 
+    socialProviders: {
+        google: { 
+            clientId: process.env.GOOGLE_CLIENT_ID as string, 
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET as string, 
+        }, 
+    },
   emailAndPassword: {
-    // Required: this defaults to false, which disables sign-up/sign-in.
     enabled: true,
-    // Matches the register form's "at least 6 characters" rule (default is 8).
     minPasswordLength: 6,
   },
   user: {

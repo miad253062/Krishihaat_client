@@ -94,9 +94,8 @@ export default function LoginPage() {
     }
   };
 
-  const handleGoogleLogin = () => {
-    // UI-only placeholder — BetterAuth Google provider comes later.
-    console.log("Google login clicked");
+  const handleGoogleLogin = async() => {
+    await authClient.signIn.social({ provider: "google" });
   };
 
   const fieldError = (field: LoginFieldKey) =>
