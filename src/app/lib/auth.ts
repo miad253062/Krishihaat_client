@@ -9,4 +9,42 @@ export const auth = betterAuth({
   database: mongodbAdapter(db, {
     client,
   }),
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        defaultValue: "user",
+        required: false,
+        input: true,
+      },
+      phone: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      district: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      address: {
+        type: "string",
+        defaultValue: "",
+        required: false,
+        input: true,
+      },
+      farmName: {
+        type: "string",
+        defaultValue: "",
+        required: false,
+        input: true,
+      },
+      isVerified: {
+        type: "boolean",
+        defaultValue: false,
+        required: false,
+        input: false,
+      },
+    },
+  },
 });

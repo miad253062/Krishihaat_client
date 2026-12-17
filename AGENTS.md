@@ -36,3 +36,36 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+# Repository notes
+
+Single Next.js 16 (App Router) app — no monorepo, no workspaces. All source lives under `src/` (the README's `app/page.tsx` references are stale create-next-app boilerplate).
+
+## Commands
+
+- `npm run dev` — dev server on :3000. Next 16 uses Turbopack by default.
+- `npm run build` — production build; also runs the TypeScript check.
+- `npm run lint` — ESLint flat config (`eslint.config.mjs`), no path args; lints the whole repo.
+- No test suite and no `typecheck` script exist. For a fast type check use `npx tsc --noEmit` (verified passing).
+
+## Environment
+
+`.env` is gitignored and required at runtime: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_DB_URL` (MongoDB connection string). The auth server code builds a `MongoClient` at module import, so API auth routes throw if the vars are missing. Never commit `.env`.
+
+## Auth (better-auth + MongoDB)
+
+- Server config: `src/app/lib/auth.ts` — better-auth with `@better-auth/mongo-adapter`. **Server-only**: the Mongo client is created at module scope; never import this file in a client component.
+- Route handler: `src/app/api/auth/[...all]/route.ts` — the single catch-all better-auth endpoint (`toNextJsHandler`).
+- Client: `src/app/lib/auth-client.ts` — gotcha: `authClient` honors `BETTER_AUTH_URL`, but the re-exported `signIn`/`signUp`/`useSession` come from a *second* `createAuthClient()` with no baseURL (falls back to `http://localhost:3000`). Prefer `authClient` for anything that must respect the env var.
+
+## Tailwind CSS v4
+
+No `tailwind.config.*` and no `postcss.config.*` — do not add them. The CSS loader is wired in `next.config.ts` under `turbopack.rules` (`@tailwindcss/turbopack`). Styles come from `@import "tailwindcss"` in `src/app/globals.css` (v4 CSS-first syntax, not v3 `@tailwind` directives).
+
+The site is **light-mode only**: `globals.css` sets `color-scheme: light` and redefines the `dark` variant to require a `.dark` ancestor class (which this app never adds), so any `dark:` utility is inert. Don't add dark styling without asking the user.
+
+## Other
+
+- Path alias: `@/*` → `src/*` (tsconfig `paths`).
+- Commit `AGENTS.md` along with your work — `next dev` regenerates the marked blocks above and leaves the tree dirty otherwise.
+- Next.js 16 differs from older versions; bundled docs live at `node_modules/next/dist/docs/` (see the block above).
