@@ -120,7 +120,7 @@ function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }
         </MenuItem>
         <MenuItem
           onClick={() => {
-            router.push("/profile");
+            router.push("/dashboard/profile");
             onClose();
           }}
         >
