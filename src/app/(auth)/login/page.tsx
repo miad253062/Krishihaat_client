@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { authClient } from "@/app/lib/auth-client";
+import { toast } from "react-toastify";
 import {
   cardClass,
   errorListClass,
@@ -45,11 +48,15 @@ function validate(form: FormState): FieldErrors {
 }
 
 export default function LoginPage() {
+  const router = useRouter();
   const [form, setForm] = useState<FormState>(initialState);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const setField = (field: FieldKey, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    setFormError(null);
     // Clear the field's error as soon as the user starts fixing it.
     setErrors((prev) => {
       if (!prev[field]) return prev;
@@ -59,7 +66,7 @@ export default function LoginPage() {
     });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const nextErrors = validate(form);
@@ -68,11 +75,29 @@ export default function LoginPage() {
       return;
     }
 
-    // UI-only for now: no BetterAuth / API call yet.
-    console.log("[KrishiHaat] Login form submitted:", {
-      email: form.email.trim(),
-      password: form.password,
-    });
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      const { error } = await authClient.signIn.email({
+        email: form.email.trim(),
+        password: form.password,
+      });
+
+      if (error) {
+        setFormError(error.message || "Invalid email or password.");
+        return;
+      }
+
+      toast.success("Sign in successful! Welcome back.");
+      console.log("[KrishiHaat] Sign-in successful:", form.email.trim());
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      console.error("[KrishiHaat] Sign-in request failed:", err);
+      setFormError("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleGoogleLogin = () => {
@@ -141,8 +166,21 @@ export default function LoginPage() {
             {fieldError("password")}
           </div>
 
-          <button type="submit" className={`${primaryButtonClass} mt-2`}>
-            Log in
+          {formError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+            >
+              {formError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className={`${primaryButtonClass} mt-2`}
+          >
+            {submitting ? "Logging in…" : "Log in"}
           </button>
         </form>
 
@@ -155,7 +193,11 @@ export default function LoginPage() {
           <span className="h-px flex-1 bg-zinc-200" aria-hidden="true" />
         </div>
 
-        {/* UI-only Google sign-in */}
+        {/* Google sign-in — still UI-only: wiring it to
+            `authClient.signIn.social({ provider: "google" })` needs
+            `socialProviders.google` in auth.ts plus GOOGLE_CLIENT_ID /
+            GOOGLE_CLIENT_SECRET in .env (OAuth credentials from Google Cloud
+            Console), which don't exist yet. */}
         <button type="button" onClick={handleGoogleLogin} className={secondaryButtonClass}>
           <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
             <path

@@ -7,11 +7,13 @@ import type { auth } from "./auth"
 // client session/user types.
 const additionalFieldsPlugin = [inferAdditionalFields<typeof auth>()]
 
+// No explicit `baseURL`: in the browser better-auth resolves it to
+// window.location.origin, so requests hit `/api/auth` on whatever host/port
+// the app runs on (the `BETTER_AUTH_URL` env var is read by the *server*
+// config in auth.ts, not here — non-NEXT_PUBLIC vars are not inlined into
+// client bundles, so passing it here would hardcode localhost in production).
 export const authClient = createAuthClient({
-    baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
     plugins: additionalFieldsPlugin
 })
 
-export const { signIn, signUp, useSession } = createAuthClient({
-    plugins: additionalFieldsPlugin
-})
+export const { signIn, signUp, useSession } = authClient

@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import logo from "@/assets/images/logo.png";
+import { useSession } from "@/app/lib/auth-client";
+import UserMenu from "@/components/UserMenu";
 
 // Public navigation. Add an "AI Assistant" entry here once that page exists.
 const navLinks = [
@@ -20,9 +22,40 @@ const loginClasses =
 const registerClasses =
   "rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700";
 
+// Logged-in badge: the ImgBB-uploaded photo, or the first letter of the name.
+function UserAvatar({
+  user,
+}: {
+  user: { name?: string | null; image?: string | null };
+}) {
+  if (user.image) {
+    return (
+      // The image URL host is arbitrary (ImgBB today, Google later), so
+      // next/image would need remotePatterns per host — plain img is fine.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={user.image}
+        alt={user.name ? `${user.name}'s profile photo` : "Profile photo"}
+        className="h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-green-100"
+      />
+    );
+  }
+  const initial = user.name?.trim().charAt(0).toUpperCase() || "?";
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-600 text-sm font-semibold text-white"
+    >
+      {initial}
+    </span>
+  );
+}
+
 export default function Navbar() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { data: session, isPending } = useSession();
+  const user = session?.user;
 
   const linkClasses = (href: string) => {
     const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -69,56 +102,65 @@ export default function Navbar() {
           ))}
         </ul>
 
-        {/* Desktop: logged-out actions */}
-        <div className="hidden items-center gap-2 md:flex">
-          <Link href="/login" className={loginClasses}>
-            Login
-          </Link>
-          <Link href="/register" className={registerClasses}>
-            Register
-          </Link>
+        {/* Desktop: session-aware actions (avatar when logged in) */}
+        <div className="hidden items-center gap-3 md:flex">
+          {!isPending && user ? (
+            <UserMenu user={user} variant="desktop" />
+          ) : (
+            <>
+              <Link href="/login" className={loginClasses}>
+                Login
+              </Link>
+              <Link href="/register" className={registerClasses}>
+                Register
+              </Link>
+            </>
+          )}
         </div>
 
-        {/* Mobile: hamburger */}
-        <button
-          type="button"
-          onClick={() => setMenuOpen((open) => !open)}
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          aria-expanded={menuOpen}
-          className="rounded-md p-2 text-zinc-700 hover:bg-zinc-100 md:hidden"
-        >
-          {menuOpen ? (
-            <svg
-              className="h-6 w-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          ) : (
-            <svg
-              className="h-6 w-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 6h16M4 12h16M4 18h16"
-              />
-            </svg>
-          )}
-        </button>
+        {/* Mobile: avatar (when logged in) + hamburger */}
+        <div className="flex items-center gap-2 md:hidden">
+          {!isPending && user && <UserMenu user={user} variant="mobile" />}
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            className="rounded-md p-2 text-zinc-700 hover:bg-zinc-100"
+          >
+            {menuOpen ? (
+              <svg
+                className="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            ) : (
+              <svg
+                className="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4 6h16M4 12h16M4 18h16"
+                />
+              </svg>
+            )}
+          </button>
+        </div>
       </nav>
 
       {/* Mobile: collapsible menu */}
@@ -137,21 +179,38 @@ export default function Navbar() {
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex flex-col gap-2 border-t border-zinc-100 pt-3">
-            <Link
-              href="/login"
-              className={`${loginClasses} text-center`}
-              onClick={closeMenu}
-            >
-              Login
-            </Link>
-            <Link
-              href="/register"
-              className={`${registerClasses} text-center`}
-              onClick={closeMenu}
-            >
-              Register
-            </Link>
+          <div
+            className={`mt-3 border-t border-zinc-100 pt-3 ${
+              !isPending && user
+                ? "flex items-center gap-2"
+                : "flex flex-col gap-2"
+            }`}
+          >
+            {!isPending && user ? (
+              <>
+                <UserAvatar user={user} />
+                <span className="truncate text-sm font-medium text-zinc-800">
+                  {user.name}
+                </span>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className={`${loginClasses} text-center`}
+                  onClick={closeMenu}
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/register"
+                  className={`${registerClasses} text-center`}
+                  onClick={closeMenu}
+                >
+                  Register
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

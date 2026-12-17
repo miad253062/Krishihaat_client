@@ -23,9 +23,9 @@ export const inputErrorClass =
 export const errorListClass =
   "list-inside list-disc space-y-0.5 text-sm text-red-600";
 
-// Primary submit button.
+// Primary submit button (includes disabled styles for pending requests).
 export const primaryButtonClass =
-  "w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2";
+  "w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 
 // Secondary (outline) button — e.g. "Continue with Google".
 export const secondaryButtonClass =
