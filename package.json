@@ -9,9 +9,14 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@better-auth/mongo-adapter": "^1.7.30",
+    "better-auth": "^1.7.30",
+    "mongodb": "^7.10.1",
+    "motion": "^15.0.3",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-toastify": "^11.2.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
