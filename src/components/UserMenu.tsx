@@ -6,14 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { authClient } from "@/app/lib/auth-client";
 
-// Account menu shown in the Navbar for logged-in users.
-// Desktop: anchored dropdown. Mobile: centered modal (portalled to
-// document.body — the sticky header uses backdrop-blur, which makes it a
-// containing block for fixed descendants, so the modal must live outside it).
-//
-// Profile navigates to /profile. Dashboard and Sign out are still UI-only
-// placeholders (console.log) until they're wired with permission.
-
 const placeholder = (label: string) => () => {
   console.log(`[KrishiHaat] ${label} clicked`);
 };
@@ -22,7 +14,6 @@ function Avatar({ user, size }: { user: MenuUser; size: string }) {
   const initial = user.name?.trim().charAt(0).toUpperCase() || "?";
   if (user.image) {
     return (
-      // Arbitrary image host (ImgBB/Google) — plain img avoids remotePatterns.
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={user.image}
@@ -78,7 +69,7 @@ function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }
 
   return (
     <>
-      {/* Identity: full name, email, role */}
+
       <div className="flex items-center gap-3 px-4 py-3.5">
         <Avatar user={user} size="h-10 w-10" />
         <div className="min-w-0">
@@ -94,7 +85,6 @@ function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }
         </div>
       </div>
 
-      {/* Navigation */}
       <div className="border-t border-zinc-100 px-2 py-2">
         <MenuItem
           onClick={() => {
@@ -142,7 +132,6 @@ function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }
         </MenuItem>
       </div>
 
-      {/* Sign out */}
       <div className="border-t border-zinc-100 px-2 py-2">
         <MenuItem
           danger
@@ -184,7 +173,6 @@ export default function UserMenu({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Close on outside click or Escape.
   useEffect(() => {
     if (!open) return;
 
@@ -223,7 +211,7 @@ export default function UserMenu({
         >
           <Avatar user={user} size="h-8 w-8" />
           <span className="max-w-[10rem] truncate text-sm font-medium text-zinc-800">
-            {/* First name only in the trigger — full name is in the panel. */}
+
             {user.name?.trim().split(" ")[0]}
           </span>
           <svg
@@ -251,7 +239,6 @@ export default function UserMenu({
     );
   }
 
-  // Mobile: trigger is the avatar; opens a centered modal (portalled).
   return (
     <div ref={containerRef}>
       <button
@@ -274,13 +261,13 @@ export default function UserMenu({
             aria-modal="true"
             aria-label="Account menu"
           >
-            {/* Backdrop */}
+
             <div
               className="absolute inset-0 bg-black/40"
               onClick={close}
               aria-hidden="true"
             />
-            {/* Modal card */}
+
             <div className="absolute left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2.5">
                 <span className="text-sm font-semibold text-zinc-900">

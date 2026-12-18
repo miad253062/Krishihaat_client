@@ -51,12 +51,10 @@ export default function ProfilePage() {
     );
   }
 
-  // key: remount (and re-seed state from the session) if the account changes.
   return <ProfileForm key={user.id} user={user} />;
 }
 
 function ProfileForm({ user }: { user: ProfileUser }) {
-  // Seeded from the session on mount — no effect needed.
   const [form, setForm] = useState<ProfileForm>(() => ({
     name: user.name ?? "",
     district: user.district ?? "",
@@ -66,7 +64,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Photo: null = unchanged, "" = remove it, URL = newly uploaded image.
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -81,7 +78,7 @@ function ProfileForm({ user }: { user: ProfileUser }) {
 
   const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    event.target.value = ""; // allow re-selecting the same file
+    event.target.value = "";
     if (!file) return;
 
     setPhotoError(null);
@@ -99,7 +96,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
     photoPreviewRef.current = preview;
     setPhotoPreview(preview);
 
-    // Upload to ImgBB right away so errors surface before saving.
     const id = ++photoIdRef.current;
     setPhotoUploading(true);
     uploadToImgbb(file)
@@ -119,7 +115,7 @@ function ProfileForm({ user }: { user: ProfileUser }) {
   };
 
   const removePhoto = () => {
-    photoIdRef.current++; // cancels any in-flight upload result
+    photoIdRef.current++;
     if (photoPreviewRef.current) {
       URL.revokeObjectURL(photoPreviewRef.current);
       photoPreviewRef.current = null;
@@ -151,7 +147,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
         upazila: form.upazila.trim(),
         address: form.deliveryAddress.trim(),
       };
-      // Only touch the image when the user changed or removed it.
       if (photoUrl !== null) payload.image = photoUrl;
 
       const { error: updateError } = await authClient.updateUser(payload);
@@ -162,8 +157,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
         return;
       }
 
-      // Reset photo state — the session now carries the new image, and
-      // better-auth broadcasts the session update to useSession (Navbar).
       if (photoPreviewRef.current) {
         URL.revokeObjectURL(photoPreviewRef.current);
         photoPreviewRef.current = null;
@@ -179,8 +172,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
     }
   };
 
-  // Revoke the preview blob URL if the form unmounts mid-preview.
-  // Cleanup-only effect — no setState, so it's safe under lint rules.
   useEffect(
     () => () => {
       if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
@@ -203,7 +194,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
           Keep your details up to date for deliveries.
         </p>
 
-        {/* Profile photo */}
         <div className="mt-6 flex items-center gap-4">
           {displayImage ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -265,7 +255,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
             </p>
           )}
 
-          {/* Name */}
           <div className="space-y-1.5">
             <label htmlFor="name" className={labelClass}>
               Full Name
@@ -280,15 +269,13 @@ function ProfileForm({ user }: { user: ProfileUser }) {
             />
           </div>
 
-          {/* Email — display only (better-auth rejects email updates) */}
           <div className="space-y-1.5">
             <span className={labelClass}>Email</span>
-            <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-600">
+            <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-600 cursor-disabled">
               {user.email}
             </p>
           </div>
 
-          {/* District */}
           <div className="space-y-1.5">
             <label htmlFor="district" className={labelClass}>
               District
@@ -328,7 +315,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
             </div>
           </div>
 
-          {/* Upazila */}
           <div className="space-y-1.5">
             <label htmlFor="upazila" className={labelClass}>
               Upazila
@@ -343,7 +329,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
             />
           </div>
 
-          {/* Delivery Address */}
           <div className="space-y-1.5">
             <label htmlFor="deliveryAddress" className={labelClass}>
               Delivery Address

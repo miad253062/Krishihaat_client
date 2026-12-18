@@ -1,9 +1,5 @@
 @import "tailwindcss";
 
-/* The site is light-mode only, regardless of the OS preference:
-   - `color-scheme: light` keeps native scrollbars/form controls light.
-   - The custom variant makes any future `dark:` utility inert unless a
-     `.dark` ancestor class is explicitly added (this app never adds one). */
 :root {
   color-scheme: light;
 }

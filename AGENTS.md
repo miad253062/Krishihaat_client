@@ -39,25 +39,37 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 # Repository notes
 
-Single Next.js 16 (App Router) app — no monorepo, no workspaces. All source lives under `src/` (the README's `app/page.tsx` references are stale create-next-app boilerplate).
+Single Next.js 16.5 (App Router, Turbopack) app — no monorepo, no workspaces. All source lives under `src/` (the README's `app/page.tsx` references are stale create-next-app boilerplate).
+
+Routes: `/` renders `HeroSection` + `HowItWorks` (both in `src/components/`); `/login` and `/register` live in the `(auth)` route group (the group name is **not** in the URL); `/dashboard/profile` is the profile page; `/about`, `/batches`, and `/payment/*` are empty placeholder directories with no page content yet.
 
 ## Commands
 
-- `npm run dev` — dev server on :3000. Next 16 uses Turbopack by default.
+- `npm run dev` — dev server on :3000; auto-loads `.env`.
 - `npm run build` — production build; also runs the TypeScript check.
-- `npm run lint` — ESLint flat config (`eslint.config.mjs`), no path args; lints the whole repo.
-- No test suite and no `typecheck` script exist. For a fast type check use `npx tsc --noEmit` (verified passing).
+- `npm run lint` — ESLint flat config (`eslint.config.mjs`), no path args; lints the whole repo. Passes.
+- No test suite and no `typecheck` script exist. For a fast type check use `npx tsc --noEmit`.
+- **Pre-existing failure:** `npm run build` and `npx tsc --noEmit` currently fail with `... is not a module` errors from `.next/types/validator.ts`, because `src/app/about/page.tsx`, `src/app/batches​/page.tsx`, and `src/app/batches​/[id]/page.tsx` are 0-byte files. Don't chase this when verifying your own change.
+
+## Zero-width space in directory names (landmine)
+
+Two route directories contain a literal U+200B (ZWSP) between the name and the slash — invisible in editors and `ls` output:
+
+- `src/app/batches​/` (git sees it as `src/app/batches\342\200\213/`)
+- `src/app/payment/cancel​/`
+
+They don't match plain paths: the Navbar's `href="/batches"` 404s today. Never copy these paths out of terminal output; create new routes with plain ASCII names, and check with the user before renaming these (they may be WIP).
 
 ## Environment
 
-`.env` is gitignored and required at runtime: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_DB_URL` (MongoDB connection string), `NEXT_PUBLIC_IMGBB_API_KEY` (ImgBB API key for the register form's avatar upload — `NEXT_PUBLIC_` so it reaches the browser, where the upload runs; intentionally visible to clients). The auth server code builds a `MongoClient` at module import, so API auth routes throw if the vars are missing. Never commit `.env`.
+`.env` is gitignored (`.env*`) and loaded automatically by `next dev`/`next build`. Required vars: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_DB_URL` (MongoDB connection string), `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` (the "Continue with Google" button on /login), `NEXT_PUBLIC_IMGBB_API_KEY` (ImgBB API key for the register form's avatar upload — `NEXT_PUBLIC_` so it reaches the browser, where the upload runs; intentionally visible to clients). The auth server code builds a `MongoClient` at module import, so API auth routes throw if the vars are missing. Never commit `.env`.
 
 ## Auth (better-auth + MongoDB)
 
-- Server config: `src/app/lib/auth.ts` — better-auth with `@better-auth/mongo-adapter`. **Server-only**: the Mongo client is created at module scope; never import this file in a client component. `emailAndPassword.enabled` is **false by default** (it is set to `true` here), and `minPasswordLength` defaults to 8 (set to `6` to match the register form's rule). The DB is selected explicitly via `client.db('krishihaat')` — the connection string's default DB is *not* used (deliberately moved off the shared `test` DB); don't "simplify" it back to `client.db()`. `databaseHooks.user.create.before` sanitizes the sign-up `role` (anything but `operator` → `user`) — required, it's a privilege-escalation guard.
+- Server config: `src/app/lib/auth.ts` — better-auth with `@better-auth/mongo-adapter`. **Server-only**: the Mongo client is created at module scope; never import this file in a client component. `emailAndPassword.enabled` is **false by default** (it is set to `true` here), and `minPasswordLength` defaults to 8 (set to `6` to match the register form's rule). Google sign-in is configured here via `socialProviders.google` (reads `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`). The DB is selected explicitly via `client.db('krishihaat')` — the connection string's default DB is *not* used (deliberately moved off the shared `test` DB); don't "simplify" it back to `client.db()`. `databaseHooks.user.create.before` sanitizes the sign-up `role`: only `user` and `operator` survive, anything else (e.g. `admin`) is forced to `user` — required, it's a privilege-escalation guard.
 - Route handler: `src/app/api/auth/[...all]/route.ts` — the single catch-all better-auth endpoint (`toNextJsHandler`).
 - Avatars: the register form optionally uploads a photo to ImgBB (`src/app/lib/imgbb.ts` → `NEXT_PUBLIC_IMGBB_API_KEY`) and passes the URL as `image` to `signUp.email`. `Navbar` shows it via `useSession()`; when there's no image it shows the first letter of the user's name instead.
-- Profile page: `src/app/profile/page.tsx` — logged-in users edit name, address (district/upazila + delivery line) and photo via `authClient.updateUser`. `upazila` is an `additionalField` in `auth.ts` (keep `input: true`); the delivery line maps to the `address` field; `email` is display-only (the server rejects updating it). The 64-district list is shared in `src/app/lib/districts.ts`.
+- Profile page: `src/app/dashboard/profile/page.tsx` — logged-in users edit name, district/upazila + delivery line and photo via `authClient.updateUser`. `upazila` is an `additionalField` in `auth.ts` (keep `input: true`); the delivery line maps to the `address` field; `email` is display-only (better-auth rejects email updates). The 64-district data is shared from `src/app/lib/districts.ts` (export `districtsByDivision`, grouped by division — used by both the register form and the profile page).
 - Client: `src/app/lib/auth-client.ts` — a single `authClient` (the `signIn`/`signUp`/`useSession` exports are destructured from it). It intentionally passes **no `baseURL`**: in the browser better-auth resolves it to `window.location.origin`, so it works on any host. Don't add `process.env.BETTER_AUTH_URL` here — non-`NEXT_PUBLIC_` vars aren't inlined into client bundles and would hardcode `localhost:3000` in production.
 
 ## Tailwind CSS v4
@@ -70,6 +82,8 @@ The site is **light-mode only**: `globals.css` sets `color-scheme: light` and re
 
 - Path alias: `@/*` → `src/*` (tsconfig `paths`).
 - Types: all shared types live in **`src/types/index.ts`** — import them via `@/types` (e.g. `RegisterForm`, `ProfileUser`, `MenuUser`, `Role`, `FieldErrors<K>`); don't re-declare the same shapes per page.
+- Forms: shared Tailwind class strings for the login/register pages live in `src/components/formStyles.ts` — extend that file rather than duplicating class strings in a page.
+- Images: real assets (logo, hero photos) are imported from `src/assets/images/` via `@/assets/...`; `public/` still holds only unused create-next-app SVGs.
 - Toasts: **react-toastify** — `src/components/Toast.tsx` is a thin client wrapper around `<ToastContainer />` (mounted in the root layout, so toasts survive `router.push()` navigation; its CSS is imported there). Call `toast.success("...")` from `toast` (`react-toastify`) in any client code — don't build a custom toast.
 - Commit `AGENTS.md` along with your work — `next dev` regenerates the marked blocks above and leaves the tree dirty otherwise.
 - Next.js 16 differs from older versions; bundled docs live at `node_modules/next/dist/docs/` (see the block above).

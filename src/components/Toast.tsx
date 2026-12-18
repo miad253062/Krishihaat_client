@@ -3,9 +3,6 @@
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-// react-toastify host: mounted once in the root layout so toasts survive
-// router.push() navigation. Show messages from any client code with
-// `toast.success("...")` (import { toast } from "react-toastify").
 export default function ToastHost() {
   return (
     <ToastContainer
@@ -14,8 +11,6 @@ export default function ToastHost() {
       newestOnTop
       hideProgressBar
       theme="light"
-      // Push below the sticky navbar (z-50); toastify's default top is 1em.
-      // Its z-index default (9999) already sits above the navbar.
       style={{ top: "4.75rem" }}
       toastStyle={{
         borderRadius: "0.75rem",

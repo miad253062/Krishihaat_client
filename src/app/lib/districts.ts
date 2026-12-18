@@ -1,5 +1,3 @@
-// All 64 districts of Bangladesh, grouped by division.
-// Shared by the register form (operator district) and the profile page.
 export const districtsByDivision = [
   {
     division: "Barishal",

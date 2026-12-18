@@ -1,12 +1,5 @@
 import type { ImgbbUploadResponse } from "@/types";
 
-// Uploads an image to ImgBB and returns the hosted URL (stored on the user
-// document as `image` by better-auth's sign-up).
-//
-// Requires NEXT_PUBLIC_IMGBB_API_KEY in .env (ImgBB dashboard → API key).
-// It must be a NEXT_PUBLIC_ var because the upload happens in the browser —
-// those keys are visible to the client by design; restrict usage from the
-// ImgBB dashboard if needed.
 export async function uploadToImgbb(file: File): Promise<string> {
   const apiKey = process.env.NEXT_PUBLIC_IMGBB_API_KEY;
   if (!apiKey) {

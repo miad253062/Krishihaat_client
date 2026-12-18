@@ -71,7 +71,6 @@ function validate(form: RegisterForm): RegisterFieldErrors {
     errors.phone = ["Phone number is required"];
   }
 
-  // District is an operator-only field (hidden for general users).
   if (form.role === "operator" && !form.district) {
     errors.district = ["District is required for operators"];
   }
@@ -83,7 +82,6 @@ function validate(form: RegisterForm): RegisterFieldErrors {
   return errors;
 }
 
-// One selectable row for the Account Type radio group.
 function RoleOption({
   value,
   title,
@@ -128,13 +126,10 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Profile photo (optional): local preview + ImgBB-hosted URL.
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
-  // Guards: ignore a stale upload when the user re-picks/removes the photo,
-  // and revoke the blob URL when the page unmounts.
   const avatarIdRef = useRef(0);
   const avatarPreviewRef = useRef<string | null>(null);
 
@@ -147,7 +142,7 @@ export default function RegisterPage() {
 
   const handleAvatarChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    event.target.value = ""; // allow re-selecting the same file
+    event.target.value = "";
     if (!file) return;
 
     setAvatarError(null);
@@ -166,7 +161,6 @@ export default function RegisterPage() {
     avatarPreviewRef.current = preview;
     setAvatarPreview(preview);
 
-    // Upload to ImgBB right away so errors surface before submitting.
     const id = ++avatarIdRef.current;
     setAvatarUploading(true);
     uploadToImgbb(file)
@@ -186,7 +180,7 @@ export default function RegisterPage() {
   };
 
   const removeAvatar = () => {
-    avatarIdRef.current++; // cancels any in-flight upload result
+    avatarIdRef.current++;
     if (avatarPreviewRef.current) {
       URL.revokeObjectURL(avatarPreviewRef.current);
       avatarPreviewRef.current = null;
@@ -200,7 +194,6 @@ export default function RegisterPage() {
   const setField = (field: RegisterFieldKey, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setFormError(null);
-    // Clear the field's error as soon as the user starts fixing it.
     setErrors((prev) => {
       if (!prev[field]) return prev;
       const next = { ...prev };
@@ -211,8 +204,6 @@ export default function RegisterPage() {
 
   const selectRole = (role: Role) => {
     setForm((prev) => ({ ...prev, role }));
-    // district and farmName are only required for operators — drop their
-    // errors when switching back to the buyer role.
     setErrors((prev) => {
       if (!prev.farmName && !prev.district) return prev;
       const next = { ...prev };
@@ -245,7 +236,6 @@ export default function RegisterPage() {
         password: form.password,
         phone: form.phone.trim(),
         role: form.role,
-        // ImgBB URL — omitted when the user skipped the optional photo.
         ...(avatarUrl ? { image: avatarUrl } : {}),
         ...(form.role === "operator"
           ? { district: form.district, farmName: form.farmName.trim() }
@@ -257,13 +247,10 @@ export default function RegisterPage() {
         return;
       }
 
-      // Sign-up creates a session automatically — sign out so the login step
-      // of the flow is real, then head to the sign-in page.
       toast.success("Sign up successful! Please log in to continue.");
       try {
         await authClient.signOut();
       } catch (signOutErr) {
-        // Non-fatal: the login page still works with an existing session.
         console.error("[KrishiHaat] Sign-out after sign-up failed:", signOutErr);
       }
       console.log("[KrishiHaat] Sign-up successful:", data?.user?.email);
@@ -302,7 +289,7 @@ export default function RegisterPage() {
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
-          {/* Profile Photo (optional — uploaded to ImgBB) — first field */}
+
           <div className="space-y-1.5">
             <label htmlFor="avatar" className={labelClass}>
               Profile Photo
@@ -316,7 +303,6 @@ export default function RegisterPage() {
                 onChange={handleAvatarChange}
               />
               {avatarPreview ? (
-                // Local blob preview of the picked file.
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={avatarPreview}
@@ -372,7 +358,6 @@ export default function RegisterPage() {
             )}
           </div>
 
-          {/* Full Name */}
           <div className="space-y-1.5">
             <label htmlFor="name" className={labelClass}>
               Full Name
@@ -390,7 +375,6 @@ export default function RegisterPage() {
             {fieldError("name")}
           </div>
 
-          {/* Email */}
           <div className="space-y-1.5">
             <label htmlFor="email" className={labelClass}>
               Email
@@ -408,7 +392,6 @@ export default function RegisterPage() {
             {fieldError("email")}
           </div>
 
-          {/* Password */}
           <div className="space-y-1.5">
             <label htmlFor="password" className={labelClass}>
               Password
@@ -430,7 +413,6 @@ export default function RegisterPage() {
             {fieldError("password")}
           </div>
 
-          {/* Phone */}
           <div className="space-y-1.5">
             <label htmlFor="phone" className={labelClass}>
               Phone
@@ -449,7 +431,6 @@ export default function RegisterPage() {
             {fieldError("phone")}
           </div>
 
-          {/* Account Type (radio — exactly one choice, no Admin option) */}
           <fieldset className="space-y-1.5">
             <legend className={labelClass}>Account Type</legend>
             <div className="space-y-2 pt-1.5">
@@ -470,8 +451,6 @@ export default function RegisterPage() {
             </div>
           </fieldset>
 
-          {/* District (all 64 districts of Bangladesh) — operator only,
-              required in that case */}
           {form.role === "operator" && (
             <div className="space-y-1.5">
               <label htmlFor="district" className={labelClass}>
@@ -515,7 +494,6 @@ export default function RegisterPage() {
             </div>
           )}
 
-          {/* Farm / Group Name — only for operators, required in that case */}
           {form.role === "operator" && (
             <div className="space-y-1.5">
               <label htmlFor="farmName" className={labelClass}>

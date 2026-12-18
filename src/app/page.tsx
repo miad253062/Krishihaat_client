@@ -1,9 +1,11 @@
-function Home(){
-  return (
-    <div>
-      <h1>Hello world</h1>
-    </div>
-  )
-}
+import HeroSection from "@/components/HeroSection";
+import HowItWorks from "@/components/HowItWorks";
 
-export default Home
+export default function Home() {
+  return (
+    <>
+      <HeroSection />
+      <HowItWorks />
+    </>
+  );
+}

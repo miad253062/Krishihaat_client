@@ -35,7 +35,6 @@ export const auth = betterAuth({
       },
       district: {
         type: "string",
-        // Empty for buyers; operators pick one on the register form.
         defaultValue: "",
         required: false,
         input: true,
@@ -46,7 +45,6 @@ export const auth = betterAuth({
         required: false,
         input: true,
       },
-      // Profile page address fields (updated via authClient.updateUser).
       upazila: {
         type: "string",
         defaultValue: "",
@@ -70,8 +68,6 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        // Only "user" and "operator" may be set on sign-up; anything else
-        // (e.g. "admin") is forced back to "user".
         before: async (user) => {
           if (user.role !== "user" && user.role !== "operator") {
             return {

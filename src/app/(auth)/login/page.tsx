@@ -51,7 +51,6 @@ export default function LoginPage() {
   const setField = (field: LoginFieldKey, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setFormError(null);
-    // Clear the field's error as soon as the user starts fixing it.
     setErrors((prev) => {
       if (!prev[field]) return prev;
       const next = { ...prev };
@@ -123,7 +122,7 @@ export default function LoginPage() {
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
-          {/* Email */}
+
           <div className="space-y-1.5">
             <label htmlFor="email" className={labelClass}>
               Email
@@ -141,7 +140,6 @@ export default function LoginPage() {
             {fieldError("email")}
           </div>
 
-          {/* Password */}
           <div className="space-y-1.5">
             <label htmlFor="password" className={labelClass}>
               Password
@@ -177,7 +175,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Divider */}
         <div className="my-5 flex items-center gap-3">
           <span className="h-px flex-1 bg-zinc-200" aria-hidden="true" />
           <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">
@@ -186,11 +183,6 @@ export default function LoginPage() {
           <span className="h-px flex-1 bg-zinc-200" aria-hidden="true" />
         </div>
 
-        {/* Google sign-in — still UI-only: wiring it to
-            `authClient.signIn.social({ provider: "google" })` needs
-            `socialProviders.google` in auth.ts plus GOOGLE_CLIENT_ID /
-            GOOGLE_CLIENT_SECRET in .env (OAuth credentials from Google Cloud
-            Console), which don't exist yet. */}
         <button type="button" onClick={handleGoogleLogin} className={secondaryButtonClass}>
           <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
             <path

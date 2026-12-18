@@ -10,7 +10,6 @@ import { useSession } from "@/app/lib/auth-client";
 import UserMenu from "@/components/UserMenu";
 import type { AvatarUser } from "@/types";
 
-// Public navigation. Add an "AI Assistant" entry here once that page exists.
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/batches", label: "Harvest Batches" },
@@ -23,12 +22,9 @@ const loginClasses =
 const registerClasses =
   "rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700";
 
-// Logged-in badge: the ImgBB-uploaded photo, or the first letter of the name.
 function UserAvatar({ user }: { user: AvatarUser }) {
   if (user.image) {
     return (
-      // The image URL host is arbitrary (ImgBB today, Google later), so
-      // next/image would need remotePatterns per host — plain img is fine.
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={user.image}
@@ -69,7 +65,7 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-zinc-200 bg-white/95 backdrop-blur">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        {/* Logo + brand — rendered from the root layout, so it is identical on every page */}
+
         <Link
           href="/"
           className="flex shrink-0 items-center gap-2"
@@ -88,7 +84,6 @@ export default function Navbar() {
           </span>
         </Link>
 
-        {/* Desktop navigation */}
         <ul className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => (
             <li key={link.href}>
@@ -99,7 +94,6 @@ export default function Navbar() {
           ))}
         </ul>
 
-        {/* Desktop: session-aware actions (avatar when logged in) */}
         <div className="hidden items-center gap-3 md:flex">
           {!isPending && user ? (
             <UserMenu user={user} variant="desktop" />
@@ -115,7 +109,6 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* Mobile: avatar (when logged in) + hamburger */}
         <div className="flex items-center gap-2 md:hidden">
           {!isPending && user && <UserMenu user={user} variant="mobile" />}
           <button
@@ -160,7 +153,6 @@ export default function Navbar() {
         </div>
       </nav>
 
-      {/* Mobile: collapsible menu */}
       {menuOpen && (
         <div className="border-t border-zinc-200 bg-white px-4 py-3 md:hidden">
           <ul className="flex flex-col gap-1">
