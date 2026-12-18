@@ -50,6 +50,8 @@ export default function Navbar() {
   const { data: session, isPending } = useSession();
   const user = session?.user;
 
+  if (pathname.startsWith("/dashboard")) return null;
+
   const linkClasses = (href: string) => {
     const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
     return [

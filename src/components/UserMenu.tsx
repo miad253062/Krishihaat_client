@@ -6,10 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { authClient } from "@/app/lib/auth-client";
 
-const placeholder = (label: string) => () => {
-  console.log(`[KrishiHaat] ${label} clicked`);
-};
-
 function Avatar({ user, size }: { user: MenuUser; size: string }) {
   const initial = user.name?.trim().charAt(0).toUpperCase() || "?";
   if (user.image) {
@@ -88,7 +84,7 @@ function PanelContent({ user, onClose }: { user: MenuUser; onClose: () => void }
       <div className="border-t border-zinc-100 px-2 py-2">
         <MenuItem
           onClick={() => {
-            placeholder("Dashboard")();
+            router.push(`/dashboard/${role || "user"}`);
             onClose();
           }}
         >
