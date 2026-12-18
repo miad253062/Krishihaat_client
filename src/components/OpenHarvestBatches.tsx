@@ -5,7 +5,7 @@ import BatchCard, { type HarvestBatch } from "./BatchCard";
 // Mock data — replace this array with an API fetch later.
 const batches: HarvestBatch[] = [
   {
-    _id: "69a1b2c3d4e5f60718293a4b",
+    _id: "69c0ffee000000000000000a",
     title: "Rajshahi Himsagar Mango, Early Harvest",
     cropName: "Himsagar Mango",
     image:
@@ -18,7 +18,7 @@ const batches: HarvestBatch[] = [
     status: "open",
   },
   {
-    _id: "69a1b2c3d4e5f60718293a4c",
+    _id: "69c0ffee0000000000000009",
     title: "Chapainawabganj Bombay Lychee, First Pick",
     cropName: "Bombay Lychee",
     image:
@@ -31,7 +31,7 @@ const batches: HarvestBatch[] = [
     status: "open",
   },
   {
-    _id: "69a1b2c3d4e5f60718293a4d",
+    _id: "69c0ffee0000000000000008",
     title: "Dinajpur Chinigura Aromatic Rice",
     cropName: "Chinigura Rice",
     image:
@@ -44,7 +44,7 @@ const batches: HarvestBatch[] = [
     status: "open",
   },
   {
-    _id: "69a1b2c3d4e5f60718293a4e",
+    _id: "69c0ffee0000000000000007",
     title: "Raw Sundarbans Sidr Honey, Spring Harvest",
     cropName: "Sundarbans Honey",
     image: "https://upload.wikimedia.org/wikipedia/commons/c/cc/Runny_hunny.jpg",
@@ -56,7 +56,7 @@ const batches: HarvestBatch[] = [
     status: "open",
   },
   {
-    _id: "69a1b2c3d4e5f60718293a4f",
+    _id: "69c0ffee0000000000000006",
     title: "Munshiganj Winter Potato, Rabi Harvest",
     cropName: "Winter Potato",
     image: "https://upload.wikimedia.org/wikipedia/commons/a/ab/Patates.jpg",
@@ -68,7 +68,7 @@ const batches: HarvestBatch[] = [
     status: "open",
   },
   {
-    _id: "69a1b2c3d4e5f60718293a50",
+    _id: "69c0ffee0000000000000005",
     title: "Gomastapur Amrapali Mango, Mid Season",
     cropName: "Amrapali Mango",
     image:

@@ -45,6 +45,21 @@ export default function BatchCard({
   batch: HarvestBatch;
   index?: number;
 }) {
+  const statusBadge =
+    batch.status !== "open"
+      ? batch.status === "dispatched"
+        ? "Dispatched"
+        : "Delivered"
+      : batch.availableKg === 0
+        ? "Sold Out"
+        : null;
+  const statusStyles =
+    batch.status === "dispatched"
+      ? "bg-amber-100 text-amber-700"
+      : batch.status === "delivered"
+        ? "bg-green-100 text-green-700"
+        : "bg-zinc-100 text-zinc-600";
+
   return (
     <motion.div
       initial="hidden"
@@ -78,6 +93,16 @@ export default function BatchCard({
       >
         {batch.cropName}
       </motion.span>
+
+      {statusBadge && (
+        <motion.span
+          variants={rise}
+          transition={quick}
+          className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${statusStyles}`}
+        >
+          {statusBadge}
+        </motion.span>
+      )}
 
       <div className="flex flex-1 flex-col space-y-1.5 p-3.5">
         <motion.h3
@@ -121,7 +146,11 @@ export default function BatchCard({
           href={`/batches/${batch._id}`}
           variants={rise}
           transition={quick}
-          className="mt-auto inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
+          className={`mt-auto inline-flex items-center justify-center rounded-md px-4 py-1.5 text-sm font-semibold transition-colors ${
+            statusBadge
+              ? "bg-zinc-100 text-zinc-500 hover:bg-zinc-200"
+              : "bg-green-600 text-white hover:bg-green-700"
+          }`}
         >
           View Details
         </MotionLink>
