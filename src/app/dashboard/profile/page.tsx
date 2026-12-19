@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { toast } from "react-toastify";
+import { Mail, MapPin, Phone, ShieldCheck, User } from "lucide-react";
 
 import { authClient, useSession } from "@/app/lib/auth-client";
 import { districtsByDivision } from "@/app/lib/districts";
@@ -21,6 +22,16 @@ import {
   secondaryLinkClass,
 } from "@/components/formStyles";
 import type { ProfileForm, ProfileUser } from "@/types";
+
+const MOCK_PHONE = "01712-345678";
+
+/** `ProfileUser` in @/types doesn't declare these better-auth fields yet. */
+type SessionProfileUser = ProfileUser & {
+  role?: string | null;
+  phone?: string | null;
+};
+
+type ProfileFormState = ProfileForm & { phone: string };
 
 export default function ProfilePage() {
   const { data: session, isPending } = useSession();
@@ -54,15 +65,16 @@ export default function ProfilePage() {
   return <ProfileForm key={user.id} user={user} />;
 }
 
-function ProfileForm({ user }: { user: ProfileUser }) {
-  const [form, setForm] = useState<ProfileForm>(() => ({
+function ProfileForm({ user }: { user: SessionProfileUser }) {
+  const [form, setForm] = useState<ProfileFormState>(() => ({
     name: user.name ?? "",
     district: user.district ?? "",
     upazila: user.upazila ?? "",
     deliveryAddress: user.address ?? "",
+    phone: user.phone || MOCK_PHONE,
   }));
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -71,12 +83,19 @@ function ProfileForm({ user }: { user: ProfileUser }) {
   const photoIdRef = useRef(0);
   const photoPreviewRef = useRef<string | null>(null);
 
-  const setField = (field: keyof ProfileForm, value: string) => {
+  const role = user.role?.trim() || "user";
+  const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
+  const location = [form.district, form.upazila, form.deliveryAddress]
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .join(", ");
+
+  const setField = (field: keyof ProfileFormState, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setError(null);
   };
 
-  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -129,6 +148,7 @@ function ProfileForm({ user }: { user: ProfileUser }) {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (saving) return;
     if (!form.name.trim()) {
       setError("Name is required.");
       return;
@@ -143,6 +163,7 @@ function ProfileForm({ user }: { user: ProfileUser }) {
     try {
       const payload: Record<string, string> = {
         name: form.name.trim(),
+        phone: form.phone.trim(),
         district: form.district,
         upazila: form.upazila.trim(),
         address: form.deliveryAddress.trim(),
@@ -157,12 +178,6 @@ function ProfileForm({ user }: { user: ProfileUser }) {
         return;
       }
 
-      if (photoPreviewRef.current) {
-        URL.revokeObjectURL(photoPreviewRef.current);
-        photoPreviewRef.current = null;
-      }
-      setPhotoPreview(null);
-      setPhotoUrl(null);
       toast.success("Profile updated successfully!");
     } catch (err) {
       console.error("[KrishiHaat] Profile update failed:", err);
@@ -245,6 +260,57 @@ function ProfileForm({ user }: { user: ProfileUser }) {
           </div>
         </div>
 
+        {/* Profile summary */}
+        <dl className="mt-6 grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm sm:grid-cols-2">
+          <div className="flex items-start gap-2.5">
+            <User className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
+            <div className="min-w-0">
+              <dt className="text-xs text-zinc-500">Name</dt>
+              <dd className="truncate font-medium text-zinc-900">
+                {form.name || "—"}
+              </dd>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2.5">
+            <Mail className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
+            <div className="min-w-0">
+              <dt className="text-xs text-zinc-500">Email</dt>
+              <dd className="truncate font-medium text-zinc-900">
+                {user.email}
+              </dd>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
+            <div className="min-w-0">
+              <dt className="text-xs text-zinc-500">Role</dt>
+              <dd className="truncate font-medium text-zinc-900">{roleLabel}</dd>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2.5">
+            <Phone className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
+            <div className="min-w-0">
+              <dt className="text-xs text-zinc-500">Phone Number</dt>
+              <dd className="truncate font-medium text-zinc-900">
+                {form.phone || "—"}
+              </dd>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2.5 sm:col-span-2">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
+            <div className="min-w-0">
+              <dt className="text-xs text-zinc-500">District / Address</dt>
+              <dd className="truncate font-medium text-zinc-900">
+                {location || "—"}
+              </dd>
+            </div>
+          </div>
+        </dl>
+
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
           {error && (
             <p
@@ -270,10 +336,18 @@ function ProfileForm({ user }: { user: ProfileUser }) {
           </div>
 
           <div className="space-y-1.5">
-            <span className={labelClass}>Email</span>
-            <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-600 cursor-disabled">
-              {user.email}
-            </p>
+            <label htmlFor="phone" className={labelClass}>
+              Phone Number
+            </label>
+            <input
+              id="phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="e.g. 01712-345678"
+              value={form.phone}
+              onChange={(event) => setField("phone", event.target.value)}
+              className={inputClass}
+            />
           </div>
 
           <div className="space-y-1.5">
