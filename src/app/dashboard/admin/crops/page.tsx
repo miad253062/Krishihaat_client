@@ -1,6 +1,13 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { toast } from "react-toastify";
 
 import { uploadToImgbb } from "@/app/lib/imgbb";
 import {
@@ -23,16 +30,17 @@ const UNITS = ["kg", "litre", "piece", "dozen", "bunch", "bundle"] as const;
 type CropCategory = (typeof CATEGORIES)[number];
 type CropUnit = (typeof UNITS)[number];
 
-/** Mirrors the MongoDB `crops` schema (CropDocument). */
+/** Mirrors the MongoDB `crops` schema (CropDocument) as serialized by the API. */
 type CropDocument = {
+  _id: string;
   name: string;
   category: CropCategory;
-  image: string;
-  description: string;
+  image?: string;
+  description?: string;
   defaultUnit: CropUnit;
   isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
 };
 
 type CropForm = {
@@ -61,58 +69,69 @@ const actionButtonClass =
 
 const deleteButtonClass = `${actionButtonClass} hover:border-red-300 hover:text-red-600`;
 
-// Mock crops — replace with an API fetch (e.g. GET /api/crops) later.
-const MOCK_CROPS: CropDocument[] = [
-  {
-    name: "Himsagar Mango",
-    category: "Fruit",
-    image: "",
-    description: "Sweet, fragrant mango from the Sundarbans belt.",
-    defaultUnit: "kg",
-    isActive: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    name: "Chinigura Rice",
-    category: "Rice & Grain",
-    image: "",
-    description: "Aromatic short-grain winter rice.",
-    defaultUnit: "kg",
-    isActive: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    name: "Catla Fish",
-    category: "Fish",
-    image: "",
-    description: "Freshwater carp, sold live or on ice.",
-    defaultUnit: "kg",
-    isActive: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    name: "Sundarbans Honey",
-    category: "Honey & Dairy",
-    image: "",
-    description: "Raw honey harvested from mangrove blossoms.",
-    defaultUnit: "kg",
-    isActive: false,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-];
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+type ApiResponse<T> = {
+  success: boolean;
+  message: string;
+  data: T;
+};
+
+/** Calls the Manage Crops API and resolves with `data`, or throws the server message. */
+async function cropRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
+
+  if (!response.ok || !body?.success) {
+    throw new Error(body?.message || `Request failed (${response.status}).`);
+  }
+
+  return body.data;
+}
 
 export default function ManageCropsPage() {
-  const [crops, setCrops] = useState<CropDocument[]>(MOCK_CROPS);
+  const [crops, setCrops] = useState<CropDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [form, setForm] = useState<CropForm>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [pendingRow, setPendingRow] = useState<{
+    id: string;
+    action: "toggle" | "delete";
+  } | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const uploadIdRef = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCrops = async () => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await cropRequest<CropDocument[]>("/api/v1/crop");
+        if (!cancelled) setCrops(data);
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : "Failed to load crops."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void loadCrops();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const update = (patch: Partial<CropForm>) => {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -150,50 +169,83 @@ export default function ManageCropsPage() {
     setImageUploading(false);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (imageUploading) return;
+    if (imageUploading || submitting) return;
     if (!form.name.trim()) {
       setError("Crop name is required.");
       return;
     }
 
-    const now = new Date();
-    const newCrop: CropDocument = {
-      name: form.name.trim(),
-      category: form.category,
-      image: form.image,
-      description: form.description.trim(),
-      defaultUnit: form.defaultUnit,
-      isActive: form.isActive,
-      createdAt: now,
-      updatedAt: now,
-    };
+    setSubmitting(true);
+    try {
+      const created = await cropRequest<CropDocument>("/api/v1/crop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          category: form.category,
+          image: form.image,
+          description: form.description.trim(),
+          defaultUnit: form.defaultUnit,
+          isActive: form.isActive,
+        }),
+      });
 
-    console.log("New Crop:", newCrop);
-    setCrops((prev) => [newCrop, ...prev]);
-    setForm(EMPTY_FORM);
-    setError(null);
-    setImageError(null);
-    setSaved(true);
+      setCrops((prev) => [created, ...prev]);
+      setForm(EMPTY_FORM);
+      setError(null);
+      setImageError(null);
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to add crop.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const toggleActive = (index: number) => {
-    const crop = crops[index];
-    console.log("Toggle crop:", crop);
-    setCrops((prev) =>
-      prev.map((item, i) =>
-        i === index
-          ? { ...item, isActive: !item.isActive, updatedAt: new Date() }
-          : item
-      )
-    );
+  const toggleActive = async (crop: CropDocument) => {
+    setPendingRow({ id: crop._id, action: "toggle" });
+    try {
+      const updated = await cropRequest<CropDocument>(
+        `/api/v1/crop/${crop._id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isActive: !crop.isActive }),
+        }
+      );
+      setCrops((prev) =>
+        prev.map((item) => (item._id === updated._id ? updated : item))
+      );
+      toast.success(
+        updated.isActive
+          ? `${updated.name} activated.`
+          : `${updated.name} deactivated.`
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to update crop status."
+      );
+    } finally {
+      setPendingRow(null);
+    }
   };
 
-  const deleteCrop = (index: number) => {
-    console.log("Delete crop:", crops[index]);
-    setCrops((prev) => prev.filter((_, i) => i !== index));
+  const deleteCrop = async (crop: CropDocument) => {
+    setPendingRow({ id: crop._id, action: "delete" });
+    try {
+      await cropRequest<null>(`/api/v1/crop/${crop._id}`, {
+        method: "DELETE",
+      });
+      setCrops((prev) => prev.filter((item) => item._id !== crop._id));
+      toast.success(`${crop.name} deleted.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete crop.");
+    } finally {
+      setPendingRow(null);
+    }
   };
 
   return (
@@ -228,7 +280,7 @@ export default function ManageCropsPage() {
             )}
             {saved && (
               <p className="rounded-lg border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm text-green-700">
-                Crop logged to console — ready for backend API.
+                Crop added successfully.
               </p>
             )}
 
@@ -375,10 +427,14 @@ export default function ManageCropsPage() {
 
             <button
               type="submit"
-              disabled={imageUploading}
+              disabled={imageUploading || submitting}
               className={primaryButtonClass}
             >
-              {imageUploading ? "Uploading image…" : "Add Crop"}
+              {submitting
+                ? "Adding crop…"
+                : imageUploading
+                  ? "Uploading image…"
+                  : "Add Crop"}
             </button>
           </div>
         </form>
@@ -403,7 +459,35 @@ export default function ManageCropsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
-                {crops.length === 0 && (
+                {loading && (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="animate-pulse px-3 py-8 text-center text-sm text-zinc-500"
+                    >
+                      Loading crops…
+                    </td>
+                  </tr>
+                )}
+
+                {!loading && loadError && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-8 text-center text-sm">
+                      <p role="alert" className="text-red-600">
+                        {loadError}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setReloadKey((key) => key + 1)}
+                        className={`${actionButtonClass} mt-3`}
+                      >
+                        Retry
+                      </button>
+                    </td>
+                  </tr>
+                )}
+
+                {!loading && !loadError && crops.length === 0 && (
                   <tr>
                     <td
                       colSpan={6}
@@ -413,8 +497,10 @@ export default function ManageCropsPage() {
                     </td>
                   </tr>
                 )}
-                {crops.map((crop, index) => (
-                  <tr key={`${crop.name}-${index}`}>
+                {!loading &&
+                  !loadError &&
+                  crops.map((crop) => (
+                  <tr key={crop._id}>
                     <td className="px-3 py-3">
                       {crop.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -460,15 +546,17 @@ export default function ManageCropsPage() {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => toggleActive(index)}
-                          className={actionButtonClass}
+                          onClick={() => void toggleActive(crop)}
+                          disabled={pendingRow?.id === crop._id}
+                          className={`${actionButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
                         >
                           {crop.isActive ? "Deactivate" : "Activate"}
                         </button>
                         <button
                           type="button"
-                          onClick={() => deleteCrop(index)}
-                          className={deleteButtonClass}
+                          onClick={() => void deleteCrop(crop)}
+                          disabled={pendingRow?.id === crop._id}
+                          className={`${deleteButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
                         >
                           Delete
                         </button>
