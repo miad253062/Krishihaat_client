@@ -2,80 +2,50 @@
 
 import { useEffect, useState, type ChangeEvent } from "react";
 
+import { useSession } from "@/app/lib/auth-client";
 import { inputClass } from "@/components/formStyles";
 
 type UserRole = "user" | "operator" | "admin";
-type UserStatus = "active" | "blocked";
 type RoleFilter = "all" | UserRole;
 
-/** Shape of a registered user as the API will return it later. */
+/** Matches the `user` document returned by GET /api/v1/user. */
 type UserDocument = {
   _id: string;
   name: string;
   email: string;
-  phone: string;
+  phone?: string;
   role: UserRole;
-  status: UserStatus;
+  isBlocked?: boolean;
+  isVerified?: boolean;
+  image?: string;
   createdAt: string;
+  updatedAt: string;
 };
 
-// Mock users — replace with a real API fetch (e.g. GET /api/v1/user) later.
-const MOCK_USERS: UserDocument[] = [
-  {
-    _id: "u1",
-    name: "Rahim Uddin",
-    email: "rahim.uddin@example.com",
-    phone: "01712-345678",
-    role: "user",
-    status: "active",
-    createdAt: "2025-03-12T09:20:00.000Z",
-  },
-  {
-    _id: "u2",
-    name: "Karim Mia",
-    email: "karim.mia@example.com",
-    phone: "01823-456789",
-    role: "user",
-    status: "blocked",
-    createdAt: "2025-05-04T14:05:00.000Z",
-  },
-  {
-    _id: "u3",
-    name: "Fatema Akter",
-    email: "fatema.akter@example.com",
-    phone: "01911-223344",
-    role: "operator",
-    status: "active",
-    createdAt: "2025-06-21T08:45:00.000Z",
-  },
-  {
-    _id: "u4",
-    name: "Sabbir Hossain",
-    email: "sabbir.hossain@example.com",
-    phone: "01677-889900",
-    role: "operator",
-    status: "active",
-    createdAt: "2025-08-02T16:30:00.000Z",
-  },
-  {
-    _id: "u5",
-    name: "Nusrat Jahan",
-    email: "nusrat.jahan@example.com",
-    phone: "01533-112244",
-    role: "admin",
-    status: "active",
-    createdAt: "2025-09-17T11:10:00.000Z",
-  },
-  {
-    _id: "u6",
-    name: "Tanvir Ahmed",
-    email: "tanvir.ahmed@example.com",
-    phone: "01355-667788",
-    role: "user",
-    status: "active",
-    createdAt: "2025-11-29T07:55:00.000Z",
-  },
-];
+type Notice = {
+  kind: "success" | "error";
+  text: string;
+};
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+type ApiResponse<T> = {
+  success: boolean;
+  message: string;
+  data: T;
+};
+
+/** Calls the Manage Users API and resolves with `data`, or throws the server message. */
+async function userRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
+
+  if (!response.ok || !body?.success) {
+    throw new Error(body?.message || `Request failed (${response.status}).`);
+  }
+
+  return body.data;
+}
 
 const ROLES: UserRole[] = ["user", "operator", "admin"];
 
@@ -94,8 +64,10 @@ const actionButtonClass =
 
 const blockButtonClass = `${actionButtonClass} hover:border-red-300 hover:text-red-600`;
 
+const verifyButtonClass = `${actionButtonClass} border-green-600 bg-green-50 text-green-700`;
+
 const roleSelectClass =
-  "rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-700 transition-colors focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-600/20";
+  "rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-700 transition-colors focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-600/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 const roleLabel = (role: UserRole) => role.charAt(0).toUpperCase() + role.slice(1);
 
@@ -113,12 +85,46 @@ const formatDate = (iso: string) =>
   });
 
 export default function ManageUsersPage() {
-  const [users, setUsers] = useState<UserDocument[]>(MOCK_USERS);
+  const { data: session } = useSession();
+  const sessionUser = session?.user;
+
+  const [users, setUsers] = useState<UserDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [notice, setNotice] = useState<string | null>(null);
 
-  // Fade the inline confirmation out so it never goes stale.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadUsers = async () => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await userRequest<UserDocument[]>("/api/v1/user");
+        if (!cancelled) setUsers(data);
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : "Failed to load users."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void loadUsers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  // Fade the inline message out so it never goes stale.
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 3000);
@@ -136,35 +142,121 @@ export default function ManageUsersPage() {
       !query ||
       user.name.toLowerCase().includes(query) ||
       user.email.toLowerCase().includes(query) ||
-      user.phone.replace(/-/g, "").includes(query.replace(/-/g, ""));
+      (user.phone ?? "").replace(/-/g, "").includes(query.replace(/-/g, ""));
     const matchesRole = roleFilter === "all" || user.role === roleFilter;
     return matchesSearch && matchesRole;
   });
 
-  const changeRole = (user: UserDocument, role: UserRole) => {
-    if (role === user.role) return;
+  /** The signed-in admin's own row — its role/status controls stay locked. */
+  const isSelfRow = (user: UserDocument) =>
+    !!sessionUser &&
+    (user._id === sessionUser.id || user.email === sessionUser.email);
 
-    setUsers((prev) =>
-      prev.map((item) => (item._id === user._id ? { ...item, role } : item))
-    );
-    console.log(`[Manage Users] Role change → ${user.email}: ${user.role} → ${role}`);
-    setNotice(`${user.name}'s role changed to ${roleLabel(role)}.`);
+  /** Tells the API who is calling so it can refuse self role changes / self-blocking. */
+  const patchHeaders = () => ({
+    "Content-Type": "application/json",
+    ...(sessionUser
+      ? { "X-User-Id": sessionUser.id, "X-User-Email": sessionUser.email }
+      : {}),
+  });
+
+  const changeRole = async (user: UserDocument, role: UserRole) => {
+    if (
+      role === user.role ||
+      pendingIds.includes(user._id) ||
+      isSelfRow(user)
+    )
+      return;
+
+    setPendingIds((prev) => [...prev, user._id]);
+    try {
+      const updated = await userRequest<UserDocument>(
+        `/api/v1/user/${user._id}`,
+        {
+          method: "PATCH",
+          headers: patchHeaders(),
+          body: JSON.stringify({ role }),
+        }
+      );
+      setUsers((prev) =>
+        prev.map((item) => (item._id === updated._id ? updated : item))
+      );
+      setNotice({
+        kind: "success",
+        text: `${updated.name}'s role changed to ${roleLabel(updated.role)}.`,
+      });
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Failed to change role.",
+      });
+    } finally {
+      setPendingIds((prev) => prev.filter((id) => id !== user._id));
+    }
   };
 
-  const toggleStatus = (user: UserDocument) => {
-    const status: UserStatus = user.status === "active" ? "blocked" : "active";
+  const toggleStatus = async (user: UserDocument) => {
+    if (pendingIds.includes(user._id) || isSelfRow(user)) return;
 
-    setUsers((prev) =>
-      prev.map((item) => (item._id === user._id ? { ...item, status } : item))
-    );
-    console.log(
-      `[Manage Users] Status toggle → ${user.email}: ${user.status} → ${status}`
-    );
-    setNotice(
-      status === "blocked"
-        ? `${user.name} has been blocked.`
-        : `${user.name} has been unblocked.`
-    );
+    setPendingIds((prev) => [...prev, user._id]);
+    try {
+      const updated = await userRequest<UserDocument>(
+        `/api/v1/user/${user._id}`,
+        {
+          method: "PATCH",
+          headers: patchHeaders(),
+          body: JSON.stringify({ isBlocked: !user.isBlocked }),
+        }
+      );
+      setUsers((prev) =>
+        prev.map((item) => (item._id === updated._id ? updated : item))
+      );
+      setNotice({
+        kind: "success",
+        text: updated.isBlocked
+          ? `${updated.name} has been blocked.`
+          : `${updated.name} has been unblocked.`,
+      });
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Failed to update status.",
+      });
+    } finally {
+      setPendingIds((prev) => prev.filter((id) => id !== user._id));
+    }
+  };
+
+  const toggleVerified = async (user: UserDocument) => {
+    if (pendingIds.includes(user._id)) return;
+
+    setPendingIds((prev) => [...prev, user._id]);
+    try {
+      const updated = await userRequest<UserDocument>(
+        `/api/v1/user/${user._id}`,
+        {
+          method: "PATCH",
+          headers: patchHeaders(),
+          body: JSON.stringify({ isVerified: !user.isVerified }),
+        }
+      );
+      setUsers((prev) =>
+        prev.map((item) => (item._id === updated._id ? updated : item))
+      );
+      setNotice({
+        kind: "success",
+        text: updated.isVerified
+          ? `${updated.name} is now a verified operator.`
+          : `${updated.name}'s verification was removed.`,
+      });
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Failed to update verification.",
+      });
+    } finally {
+      setPendingIds((prev) => prev.filter((id) => id !== user._id));
+    }
   };
 
   const handleSearch = (event: ChangeEvent<HTMLInputElement>) =>
@@ -249,10 +341,14 @@ export default function ManageUsersPage() {
           </h2>
           {notice && (
             <p
-              role="status"
-              className="rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700"
+              role={notice.kind === "error" ? "alert" : "status"}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                notice.kind === "error"
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-green-200 bg-green-50 text-green-700"
+              }`}
             >
-              {notice}
+              {notice.text}
             </p>
           )}
         </div>
@@ -270,7 +366,35 @@ export default function ManageUsersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
-              {visibleUsers.length === 0 && (
+              {loading && (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="animate-pulse px-3 py-8 text-center text-sm text-zinc-500"
+                  >
+                    Loading users…
+                  </td>
+                </tr>
+              )}
+
+              {!loading && loadError && (
+                <tr>
+                  <td colSpan={6} className="px-3 py-8 text-center text-sm">
+                    <p role="alert" className="text-red-600">
+                      {loadError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setReloadKey((key) => key + 1)}
+                      className={`${actionButtonClass} mt-3`}
+                    >
+                      Retry
+                    </button>
+                  </td>
+                </tr>
+              )}
+
+              {!loading && !loadError && visibleUsers.length === 0 && (
                 <tr>
                   <td
                     colSpan={6}
@@ -288,78 +412,115 @@ export default function ManageUsersPage() {
                 </tr>
               )}
 
-              {visibleUsers.map((user) => (
-                <tr key={user._id}>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-50 text-sm font-semibold text-green-700">
-                        {user.name.charAt(0).toUpperCase()}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-zinc-900">
-                          {user.name}
-                        </p>
-                        <p className="truncate text-xs text-zinc-500">
-                          {user.email}
-                        </p>
+              {!loading &&
+                !loadError &&
+                visibleUsers.map((user) => (
+                  <tr key={user._id}>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-50 text-sm font-semibold text-green-700">
+                          {user.name.charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 font-medium text-zinc-900">
+                            <span className="truncate">{user.name}</span>
+                            {isSelfRow(user) && (
+                              <span
+                                title="This is your own account"
+                                className="shrink-0 rounded-full bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-green-700"
+                              >
+                                You
+                              </span>
+                            )}
+                          </p>
+                          <p className="truncate text-xs text-zinc-500">
+                            {user.email}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-zinc-600">
-                    {user.phone}
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${roleBadgeClass[user.role]}`}
-                      >
-                        {roleLabel(user.role)}
-                      </span>
-                      <select
-                        value={user.role}
-                        aria-label={`Change role for ${user.name}`}
-                        onChange={(event) =>
-                          changeRole(user, event.target.value as UserRole)
-                        }
-                        className={roleSelectClass}
-                      >
-                        {ROLES.map((role) => (
-                          <option key={role} value={role}>
-                            {role}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <span
-                      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        user.status === "active"
-                          ? "bg-green-50 text-green-700"
-                          : "bg-red-50 text-red-600"
-                      }`}
-                    >
-                      {user.status === "active" ? "Active" : "Blocked"}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-zinc-600">
-                    {formatDate(user.createdAt)}
-                  </td>
-                  <td className="px-3 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => toggleStatus(user)}
-                      className={
-                        user.status === "active"
-                          ? blockButtonClass
-                          : actionButtonClass
-                      }
-                    >
-                      {user.status === "active" ? "Block" : "Unblock"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-zinc-600">
+                      {user.phone || "—"}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${roleBadgeClass[user.role]}`}
+                        >
+                          {roleLabel(user.role)}
+                        </span>
+                        <select
+                          value={user.role}
+                          aria-label={`Change role for ${user.name}`}
+                          disabled={
+                            pendingIds.includes(user._id) || isSelfRow(user)
+                          }
+                          onChange={(event) =>
+                            void changeRole(user, event.target.value as UserRole)
+                          }
+                          className={roleSelectClass}
+                        >
+                          {ROLES.map((role) => (
+                            <option key={role} value={role}>
+                              {role}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            user.isBlocked
+                              ? "bg-red-50 text-red-600"
+                              : "bg-green-50 text-green-700"
+                          }`}
+                        >
+                          {user.isBlocked ? "Blocked" : "Active"}
+                        </span>
+                        {user.role === "operator" && (
+                          <span
+                            className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                              user.isVerified
+                                ? "bg-green-50 text-green-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {user.isVerified ? "Verified" : "Unverified"}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-zinc-600">
+                      {formatDate(user.createdAt)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void toggleStatus(user)}
+                          disabled={
+                            pendingIds.includes(user._id) || isSelfRow(user)
+                          }
+                          className={`${user.isBlocked ? actionButtonClass : blockButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                        >
+                          {user.isBlocked ? "Unblock" : "Block"}
+                        </button>
+                        {user.role === "operator" && (
+                          <button
+                            type="button"
+                            onClick={() => void toggleVerified(user)}
+                            disabled={pendingIds.includes(user._id)}
+                            className={`${user.isVerified ? actionButtonClass : verifyButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                          >
+                            {user.isVerified ? "Unverify" : "Verify"}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
