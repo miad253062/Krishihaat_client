@@ -41,7 +41,13 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 Single Next.js 16.5 (App Router, Turbopack) app — no monorepo, no workspaces. All source lives under `src/` (the README's `app/page.tsx` references are stale create-next-app boilerplate).
 
-Routes: `/` renders `HeroSection` + `HowItWorks` (both in `src/components/`); `/login` and `/register` live in the `(auth)` route group (the group name is **not** in the URL); `/dashboard/profile` is the profile page; `/about`, `/batches`, and `/payment/*` are empty placeholder directories with no page content yet.
+Routes: `/` renders `HeroSection` + `HowItWorks` (both in `src/components/`); `/login` and `/register` live in the `(auth)` route group (the group name is **not** in the URL); `/about`, `/batches`, and `/batches/[id]` are real content pages; `/payment/{success,fail,cancel}` exist as directories with **no** `page.tsx` yet.
+
+## Dashboard
+
+- `src/app/dashboard/layout.tsx` is `"use client"`: it redirects to `/login` when signed out and renders the role sidebar from the `navByRole` map. **Nothing server-side checks roles** — any logged-in user can open any `/dashboard/...` URL directly; only the sidebar links are role-filtered. Add your own role guard when building privileged pages.
+- `/dashboard` (the root) redirects by role to `/dashboard/user`, `/dashboard/operator`, or `/dashboard/admin`.
+- The admin sidebar already links `/dashboard/admin/{users,crops,batches,orders}` and operator equivalents; most of those directories don't exist yet and 404 until you create the `page.tsx`. Links already present in `navByRole` need no nav edit — add only genuinely new destinations there.
 
 ## Commands
 
@@ -49,7 +55,7 @@ Routes: `/` renders `HeroSection` + `HowItWorks` (both in `src/components/`); `/
 - `npm run build` — production build; also runs the TypeScript check.
 - `npm run lint` — ESLint flat config (`eslint.config.mjs`), no path args; lints the whole repo. Passes.
 - No test suite and no `typecheck` script exist. For a fast type check use `npx tsc --noEmit`.
-- **Pre-existing failure:** `npm run build` and `npx tsc --noEmit` currently fail with `... is not a module` errors from `.next/types/validator.ts`, because `src/app/about/page.tsx`, `src/app/batches​/page.tsx`, and `src/app/batches​/[id]/page.tsx` are 0-byte files. Don't chase this when verifying your own change.
+- **Pre-existing failure:** `npm run build` and `npx tsc --noEmit` fail type checking with `... is not a module` plus paired `__InvalidParamMatchingKeys` errors from `.next/types/validator.ts`. Sole cause: the two 0-byte files inside the ZWSP `src/app/batches​/` directory (below) — `about/` and `batches/` are real pages now. Ignore these when verifying your own change; `npm run lint` passes and `next dev` compiles fine.
 
 ## Zero-width space in directory names (landmine)
 
@@ -58,7 +64,7 @@ Two route directories contain a literal U+200B (ZWSP) between the name and the s
 - `src/app/batches​/` (git sees it as `src/app/batches\342\200\213/`)
 - `src/app/payment/cancel​/`
 
-They don't match plain paths: the Navbar's `href="/batches"` 404s today. Never copy these paths out of terminal output; create new routes with plain ASCII names, and check with the user before renaming these (they may be WIP).
+They are dead duplicates: the real ASCII route `src/app/batches/` exists, so the Navbar's `href="/batches"` works — but the ZWSP copies are 0-byte and are what breaks `npm run build`. Never copy these paths out of terminal output; create new routes with plain ASCII names, and check with the user before renaming or deleting these (they may be WIP).
 
 ## Environment
 
@@ -81,7 +87,7 @@ The site is **light-mode only**: `globals.css` sets `color-scheme: light` and re
 ## Other
 
 - Path alias: `@/*` → `src/*` (tsconfig `paths`).
-- Types: all shared types live in **`src/types/index.ts`** — import them via `@/types` (e.g. `RegisterForm`, `ProfileUser`, `MenuUser`, `Role`, `FieldErrors<K>`); don't re-declare the same shapes per page.
+- Types: all shared types live in **`src/types/index.ts`** — import them via `@/types` (e.g. `RegisterForm`, `ProfileUser`, `MenuUser`, `Role`, `FieldErrors<K>`); don't re-declare the same shapes per page (a page-local type for a page-specific shape is fine). Note `Role` is only `"user" | "operator"` — there is no `"admin"` member even though the dashboard layout branches on `admin`, so don't type admin-only things as `Role`.
 - Forms: shared Tailwind class strings for the login/register pages live in `src/components/formStyles.ts` — extend that file rather than duplicating class strings in a page.
 - Images: real assets (logo, hero photos) are imported from `src/assets/images/` via `@/assets/...`; `public/` still holds only unused create-next-app SVGs.
 - Toasts: **react-toastify** — `src/components/Toast.tsx` is a thin client wrapper around `<ToastContainer />` (mounted in the root layout, so toasts survive `router.push()` navigation; its CSS is imported there). Call `toast.success("...")` from `toast` (`react-toastify`) in any client code — don't build a custom toast.
