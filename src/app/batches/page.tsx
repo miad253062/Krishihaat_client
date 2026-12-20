@@ -1,20 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 
+import { districtsByDivision } from "@/app/lib/districts";
 import BatchCard, { type HarvestBatch } from "@/components/BatchCard";
 
-type Category =
-  | "Fruit"
-  | "Vegetable"
-  | "Rice & Grain"
-  | "Fish"
-  | "Honey & Dairy"
-  | "Spice";
-
-type ListedBatch = HarvestBatch & { category: Category };
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const CATEGORIES = [
   "All",
@@ -26,212 +19,188 @@ const CATEGORIES = [
   "Spice",
 ];
 
-const SORTS = [
-  "Newest First",
-  "Price: Low to High",
-  "Price: High to Low",
-  "Harvest Date: Soonest",
+/** Label → `sort` query value (`null` = API default, newest first). */
+const SORTS: { label: string; value: string | null }[] = [
+  { label: "Newest First", value: null },
+  { label: "Price: Low to High", value: "price-asc" },
+  { label: "Price: High to Low", value: "price-desc" },
+  { label: "Harvest Date: Soonest", value: "harvest-asc" },
 ];
+
+const DISTRICTS = [
+  "All Districts",
+  ...districtsByDivision.flatMap((group) => group.districts),
+];
+
+type ListedBatch = HarvestBatch & { category: string };
+
+/** Raw batch shape returned by `GET /api/v1/batch`. */
+type ApiBatch = {
+  _id: string;
+  title: string;
+  cropName: string;
+  category: string;
+  image?: string;
+  district: string;
+  harvestDate: string;
+  pricePerKg: number;
+  availableKg: number;
+  farmName: string;
+  status: string;
+};
+
+type BatchPageResult = {
+  batches: ApiBatch[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
 
 const categoryFrom = (param: string | null) =>
   param && CATEGORIES.includes(param) ? param : "All";
 
-// Mock data — replace this array with an API fetch later.
-const batches: ListedBatch[] = [
-  {
-    _id: "69c0ffee000000000000000a",
-    title: "Rajshahi Himsagar Mango, Early Harvest",
-    cropName: "Himsagar Mango",
-    category: "Fruit",
-    image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Mangos_-_single_and_halved.jpg/3840px-Mangos_-_single_and_halved.jpg",
-    district: "Rajshahi",
-    harvestDate: "2027-05-18",
-    pricePerKg: 120,
-    availableKg: 1250,
-    farmName: "Barind Mango Growers",
-    status: "open",
-  },
-  {
-    _id: "69c0ffee0000000000000009",
-    title: "Chapainawabganj Bombay Lychee, First Pick",
-    cropName: "Bombay Lychee",
-    category: "Fruit",
-    image:
-      "https://upload.wikimedia.org/wikipedia/commons/4/46/Litchi_chinensis_fruits.JPG",
-    district: "Chapainawabganj",
-    harvestDate: "2027-05-24",
-    pricePerKg: 180,
-    availableKg: 640,
-    farmName: "Mahananda Lychee Orchards",
-    status: "open",
-  },
-  {
-    _id: "69c0ffee0000000000000008",
-    title: "Dinajpur Chinigura Aromatic Rice",
-    cropName: "Chinigura Rice",
-    category: "Rice & Grain",
-    image:
-      "https://upload.wikimedia.org/wikipedia/commons/0/0a/20201102.Hengnan.Hybrid_rice_Sanyou-1.6.jpg",
-    district: "Dinajpur",
-    harvestDate: "2027-07-30",
-    pricePerKg: 95,
-    availableKg: 3200,
-    farmName: "Nagardanga Grain Collective",
-    status: "open",
-  },
-  {
-    _id: "69c0ffee0000000000000007",
-    title: "Raw Sundarbans Sidr Honey, Spring Harvest",
-    cropName: "Sundarbans Honey",
-    category: "Honey & Dairy",
-    image: "https://upload.wikimedia.org/wikipedia/commons/c/cc/Runny_hunny.jpg",
-    district: "Khulna",
-    harvestDate: "2027-04-10",
-    pricePerKg: 650,
-    availableKg: 180,
-    farmName: "Sundarban Forest Beekeepers",
-    status: "open",
-  },
-  {
-    _id: "69c0ffee0000000000000006",
-    title: "Munshiganj Winter Potato, Rabi Harvest",
-    cropName: "Winter Potato",
-    category: "Vegetable",
-    image: "https://upload.wikimedia.org/wikipedia/commons/a/ab/Patates.jpg",
-    district: "Munshiganj",
-    harvestDate: "2027-02-20",
-    pricePerKg: 42,
-    availableKg: 0,
-    farmName: "Jamuna River Potato Farms",
-    status: "open",
-  },
-  {
-    _id: "69c0ffee0000000000000005",
-    title: "Gomastapur Amrapali Mango, Mid Season",
-    cropName: "Amrapali Mango",
-    category: "Fruit",
-    image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Mangos_-_single_and_halved.jpg/3840px-Mangos_-_single_and_halved.jpg",
-    district: "Chapainawabganj",
-    harvestDate: "2027-06-05",
-    pricePerKg: 140,
-    availableKg: 980,
-    farmName: "Gomastapur Amrapali Gardens",
-    status: "delivered",
-  },
-  {
-    _id: "69c0ffee0000000000000004",
-    title: "Jamuna Catla Fish, Winter Catch",
-    cropName: "Catla Fish",
-    category: "Fish",
-    image: "https://upload.wikimedia.org/wikipedia/commons/e/e0/Catla_catla.JPG",
-    district: "Brahmanbaria",
-    harvestDate: "2027-01-15",
-    pricePerKg: 260,
-    availableKg: 750,
-    farmName: "Kirtipur Freshwater Fish Farm",
-    status: "open",
-  },
-  {
-    _id: "69c0ffee0000000000000003",
-    title: "Natore Turmeric, Rabi Harvest",
-    cropName: "Turmeric",
-    category: "Spice",
-    image:
-      "https://upload.wikimedia.org/wikipedia/commons/a/ab/Turmeric_inflorescence.jpg",
-    district: "Natore",
-    harvestDate: "2027-04-02",
-    pricePerKg: 130,
-    availableKg: 1400,
-    farmName: "Barind Spice Growers",
-    status: "open",
-  },
-  {
-    _id: "69c0ffee0000000000000002",
-    title: "Ishwardi Fresh Cow Milk, Daily Supply",
-    cropName: "Cow Milk",
-    category: "Honey & Dairy",
-    image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Glass_of_Milk_%2833657535532%29.jpg/1280px-Glass_of_Milk_%2833657535532%29.jpg",
-    district: "Pabna",
-    harvestDate: "2027-01-05",
-    pricePerKg: 90,
-    availableKg: 500,
-    farmName: "Ishwardi Dairy Collective",
-    status: "dispatched",
-  },
-  {
-    _id: "69c0ffee0000000000000001",
-    title: "Sherpur Red Onion, Rabi Harvest",
-    cropName: "Red Onion",
-    category: "Vegetable",
-    image: "https://upload.wikimedia.org/wikipedia/commons/a/a2/Mixed_onions.jpg",
-    district: "Bogura",
-    harvestDate: "2027-03-12",
-    pricePerKg: 58,
-    availableKg: 4500,
-    farmName: "Sherpur Onion Farmers",
-    status: "open",
-  },
-];
+const districtFrom = (param: string | null) =>
+  param && DISTRICTS.includes(param) ? param : "All Districts";
+
+const sortValueFrom = (param: string | null) =>
+  SORTS.find((s) => s.value === param)?.value ?? null;
+
+const toListedBatch = (batch: ApiBatch): ListedBatch => ({
+  _id: batch._id,
+  title: batch.title,
+  cropName: batch.cropName,
+  category: batch.category,
+  image: batch.image ?? "",
+  district: batch.district,
+  harvestDate: batch.harvestDate,
+  pricePerKg: batch.pricePerKg,
+  availableKg: batch.availableKg,
+  farmName: batch.farmName,
+  // This page only ever requests `status=open`.
+  status: batch.status === "dispatched" || batch.status === "delivered"
+    ? batch.status
+    : "open",
+});
 
 function BatchExplorer() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState(() =>
-    categoryFrom(searchParams.get("category"))
-  );
-  const [district, setDistrict] = useState("All Districts");
-  const [sort, setSort] = useState(SORTS[0]);
 
+  // URL search params are the source of truth for every filter.
+  const search = searchParams.get("search") ?? "";
+  const category = categoryFrom(searchParams.get("category"));
+  const district = districtFrom(searchParams.get("district"));
+  const sortValue = sortValueFrom(searchParams.get("sort"));
+  const sortLabel =
+    SORTS.find((s) => s.value === sortValue)?.label ?? SORTS[0].label;
+  const pageParam = Number(searchParams.get("page") ?? "1");
+  const page = Number.isInteger(pageParam) && pageParam > 1 ? pageParam : 1;
+
+  const [searchInput, setSearchInput] = useState(search);
+  const [result, setResult] = useState<BatchPageResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Keep a ref so the debounced search push can't clobber filters that
+  // changed after the timeout was scheduled.
+  const paramsRef = useRef(searchParams);
   useEffect(() => {
-    const next = categoryFrom(searchParams.get("category"));
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCategory((prev) => (prev === next ? prev : next));
+    paramsRef.current = searchParams;
   }, [searchParams]);
 
-  const districts = useMemo(
-    () => ["All Districts", ...Array.from(new Set(batches.map((b) => b.district)))],
-    []
-  );
-
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = batches.filter((b) => {
-      const matchesQuery =
-        !q ||
-        b.title.toLowerCase().includes(q) ||
-        b.cropName.toLowerCase().includes(q) ||
-        b.farmName.toLowerCase().includes(q);
-      return (
-        matchesQuery &&
-        (category === "All" || b.category === category) &&
-        (district === "All Districts" || b.district === district)
-      );
-    });
-
-    if (sort === "Price: Low to High") {
-      list.sort((a, b) => a.pricePerKg - b.pricePerKg);
-    } else if (sort === "Price: High to Low") {
-      list.sort((a, b) => b.pricePerKg - a.pricePerKg);
-    } else if (sort === "Harvest Date: Soonest") {
-      list.sort((a, b) => Date.parse(a.harvestDate) - Date.parse(b.harvestDate));
-    } else {
-      list.sort((a, b) => b._id.localeCompare(a._id));
+  const applyParams = (
+    patch: Record<string, string | null>,
+    resetPage = true
+  ) => {
+    const params = new URLSearchParams(paramsRef.current.toString());
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null || value === "") params.delete(key);
+      else params.set(key, value);
     }
-    return list;
-  }, [query, category, district, sort]);
-
-  const clearFilters = () => {
-    setQuery("");
-    setCategory("All");
-    setDistrict("All Districts");
-    setSort(SORTS[0]);
+    // Any filter change sends the user back to page 1.
+    if (resetPage && !("page" in patch)) params.delete("page");
+    const qs = params.toString();
+    router.push(qs ? `/batches?${qs}` : "/batches");
   };
 
+  // Follow back/forward navigation (and our own pushes) in the search box,
+  // otherwise the debounce below would push stale text back to the URL.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSearchInput(search);
+  }, [search]);
+
+  // Debounce the search box before pushing it to the URL.
+  useEffect(() => {
+    if (searchInput === search) return;
+    const timer = setTimeout(() => {
+      applyParams({ search: searchInput.trim() || null });
+    }, 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput, search]);
+
+  // Fetch whenever any synced param changes.
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams({
+          status: "open",
+          limit: "9",
+          page: String(page),
+        });
+        if (search) params.set("search", search);
+        if (category !== "All") params.set("category", category);
+        if (district !== "All Districts") params.set("district", district);
+        if (sortValue) params.set("sort", sortValue);
+
+        const response = await fetch(
+          `${API_BASE_URL}/api/v1/batch?${params.toString()}`
+        );
+        const body = (await response.json().catch(() => null)) as
+          | { success: boolean; message: string; data: BatchPageResult }
+          | null;
+
+        if (!response.ok || !body?.success) {
+          throw new Error(body?.message || `Request failed (${response.status}).`);
+        }
+        if (!cancelled) setResult(body.data);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load batches."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [search, category, district, sortValue, page, reloadKey]);
+
+  const clearFilters = () => {
+    setSearchInput("");
+    router.push("/batches");
+  };
+
+  const goToPage = (nextPage: number) =>
+    applyParams({ page: String(nextPage) }, false);
+
+  const total = result?.total ?? 0;
   const selectClasses =
     "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700 focus:border-green-600 focus:outline-none";
+  const pageButtonClasses =
+    "rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:border-green-600 hover:text-green-700 disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
     <>
@@ -243,8 +212,8 @@ function BatchExplorer() {
           />
           <input
             type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by title, crop, or farm…"
             aria-label="Search harvest batches"
             className="w-full rounded-md border border-zinc-300 bg-white py-2 pl-9 pr-3 text-sm text-zinc-700 placeholder:text-zinc-400 focus:border-green-600 focus:outline-none"
@@ -253,7 +222,11 @@ function BatchExplorer() {
 
         <select
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          onChange={(e) =>
+            applyParams({
+              category: e.target.value === "All" ? null : e.target.value,
+            })
+          }
           aria-label="Filter by category"
           className={selectClasses}
         >
@@ -264,47 +237,107 @@ function BatchExplorer() {
 
         <select
           value={district}
-          onChange={(e) => setDistrict(e.target.value)}
+          onChange={(e) =>
+            applyParams({
+              district:
+                e.target.value === "All Districts" ? null : e.target.value,
+            })
+          }
           aria-label="Filter by district"
           className={selectClasses}
         >
-          {districts.map((d) => (
+          {DISTRICTS.map((d) => (
             <option key={d}>{d}</option>
           ))}
         </select>
 
         <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
+          value={sortLabel}
+          onChange={(e) =>
+            applyParams({
+              sort:
+                SORTS.find((s) => s.label === e.target.value)?.value ?? null,
+            })
+          }
           aria-label="Sort batches"
           className={selectClasses}
         >
           {SORTS.map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s.label}>{s.label}</option>
           ))}
         </select>
       </div>
 
-      <p className="mt-6 text-sm text-zinc-500">
-        Showing {results.length} {results.length === 1 ? "batch" : "batches"}
-      </p>
-
-      {results.length === 0 ? (
-        <div className="mt-6 flex flex-col items-center gap-4 rounded-xl border border-dashed border-zinc-300 bg-white py-16 text-center">
-          <p className="text-zinc-600">No harvest batches match your filters.</p>
+      {error ? (
+        <div
+          role="alert"
+          className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-10 text-center"
+        >
+          <p className="text-sm text-red-700">{error}</p>
           <button
             type="button"
-            onClick={clearFilters}
+            onClick={() => setReloadKey((key) => key + 1)}
             className="rounded-md bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
           >
-            Clear Filters
+            Try Again
           </button>
         </div>
+      ) : loading && !result ? (
+        <p className="mt-6 animate-pulse text-sm text-zinc-500">
+          Loading batches…
+        </p>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {results.map((batch, index) => (
-            <BatchCard key={batch._id} batch={batch} index={index} />
-          ))}
+        <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
+          <p className="mt-6 text-sm text-zinc-500">
+            Showing {total} {total === 1 ? "batch" : "batches"}
+          </p>
+
+          {total === 0 ? (
+            <div className="mt-6 flex flex-col items-center gap-4 rounded-xl border border-dashed border-zinc-300 bg-white py-16 text-center">
+              <p className="text-zinc-600">No harvest batches match your filters.</p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="rounded-md bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
+              >
+                Clear Filters
+              </button>
+            </div>
+          ) : (
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {(result?.batches ?? []).map((batch, index) => (
+                <BatchCard
+                  key={batch._id}
+                  batch={toListedBatch(batch)}
+                  index={index}
+                />
+              ))}
+            </div>
+          )}
+
+          {result && result.totalPages > 1 && (
+            <div className="mt-8 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => goToPage(page - 1)}
+                className={pageButtonClasses}
+              >
+                Previous
+              </button>
+              <span className="text-sm text-zinc-600">
+                Page {result.page} of {result.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= result.totalPages}
+                onClick={() => goToPage(page + 1)}
+                className={pageButtonClasses}
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
       )}
     </>

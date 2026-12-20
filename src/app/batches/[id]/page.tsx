@@ -1,212 +1,47 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin, Package, Sprout, User } from "lucide-react";
 
-import { type HarvestBatch } from "@/components/BatchCard";
+import { useSession } from "@/app/lib/auth-client";
 
-type BatchDetail = HarvestBatch & {
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+type BatchStatus = "open" | "dispatched" | "delivered" | "cancelled";
+
+/** Batch shape returned by `GET /api/v1/batch/:id`. */
+type BatchDetail = {
+  _id: string;
+  title: string;
+  cropName: string;
   category: string;
-  description: string;
-  operatorName: string;
+  image?: string;
+  district: string;
+  harvestDate: string;
+  totalKg: number;
+  availableKg: number;
+  pricePerKg: number;
   minOrderKg: number;
   deliveryCharge: number;
+  status: BatchStatus;
+  description: string;
+  operatorName: string;
+  farmName: string;
 };
-
-const batches: BatchDetail[] = [
-  {
-    _id: "69c0ffee000000000000000a",
-    title: "Rajshahi Himsagar Mango, Early Harvest",
-    cropName: "Himsagar Mango",
-    category: "Fruit",
-    image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Mangos_-_single_and_halved.jpg/3840px-Mangos_-_single_and_halved.jpg",
-    district: "Rajshahi",
-    harvestDate: "2027-05-18",
-    pricePerKg: 120,
-    availableKg: 1250,
-    farmName: "Barind Mango Growers",
-    status: "open",
-    description:
-      "Sweet, fibreless Himsagar mangoes hand-picked from mature Barind orchards, sorted and packed the same day they leave the farm. Early-harvest fruit carries a lighter colour but full aroma — ideal for retailers and gift packaging.",
-    operatorName: "Abdur Rahman",
-    minOrderKg: 15,
-    deliveryCharge: 120,
-  },
-  {
-    _id: "69c0ffee0000000000000009",
-    title: "Chapainawabganj Bombay Lychee, First Pick",
-    cropName: "Bombay Lychee",
-    category: "Fruit",
-    image:
-      "https://upload.wikimedia.org/wikipedia/commons/4/46/Litchi_chinensis_fruits.JPG",
-    district: "Chapainawabganj",
-    harvestDate: "2027-05-24",
-    pricePerKg: 180,
-    availableKg: 640,
-    farmName: "Mahananda Lychee Orchards",
-    status: "open",
-    description:
-      "Thin-skinned Bombay lychee from the Chapainawabganj belt, harvested at peak ripeness and hydro-cooled before dispatch. Best suited for same-week retail and juice processors.",
-    operatorName: "Mizanur Haque",
-    minOrderKg: 10,
-    deliveryCharge: 100,
-  },
-  {
-    _id: "69c0ffee0000000000000008",
-    title: "Dinajpur Chinigura Aromatic Rice",
-    cropName: "Chinigura Rice",
-    category: "Rice & Grain",
-    image:
-      "https://upload.wikimedia.org/wikipedia/commons/0/0a/20201102.Hengnan.Hybrid_rice_Sanyou-1.6.jpg",
-    district: "Dinajpur",
-    harvestDate: "2027-07-30",
-    pricePerKg: 95,
-    availableKg: 3200,
-    farmName: "Nagardanga Grain Collective",
-    status: "open",
-    description:
-      "Aromatic short-grain Chinigura rice, sun-dried and milled to order from Nagardanga's own storage. Known for its fragrance when cooked and popular with specialty retailers.",
-    operatorName: "Shahidul Islam",
-    minOrderKg: 50,
-    deliveryCharge: 200,
-  },
-  {
-    _id: "69c0ffee0000000000000007",
-    title: "Raw Sundarbans Sidr Honey, Spring Harvest",
-    cropName: "Sundarbans Honey",
-    category: "Honey & Dairy",
-    image: "https://upload.wikimedia.org/wikipedia/commons/c/cc/Runny_hunny.jpg",
-    district: "Khulna",
-    harvestDate: "2027-04-10",
-    pricePerKg: 650,
-    availableKg: 180,
-    farmName: "Sundarban Forest Beekeepers",
-    status: "open",
-    description:
-      "Raw, unheated Sidr honey collected by licensed forest beekeepers from the Sundarbans spring flow. Lab-checked for purity and packed in food-grade jars.",
-    operatorName: "Kamal Pasha",
-    minOrderKg: 5,
-    deliveryCharge: 90,
-  },
-  {
-    _id: "69c0ffee0000000000000006",
-    title: "Munshiganj Winter Potato, Rabi Harvest",
-    cropName: "Winter Potato",
-    category: "Vegetable",
-    image: "https://upload.wikimedia.org/wikipedia/commons/a/ab/Patates.jpg",
-    district: "Munshiganj",
-    harvestDate: "2027-02-20",
-    pricePerKg: 42,
-    availableKg: 0,
-    farmName: "Jamuna River Potato Farms",
-    status: "open",
-    description:
-      "Firm, medium-sized rabi potatoes from Munshiganj's silty belt, graded for uniform size. This batch is fully reserved — the next planting is already in the ground.",
-    operatorName: "Jahangir Alam",
-    minOrderKg: 20,
-    deliveryCharge: 150,
-  },
-  {
-    _id: "69c0ffee0000000000000005",
-    title: "Gomastapur Amrapali Mango, Mid Season",
-    cropName: "Amrapali Mango",
-    category: "Fruit",
-    image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Mangos_-_single_and_halved.jpg/3840px-Mangos_-_single_and_halved.jpg",
-    district: "Chapainawabganj",
-    harvestDate: "2027-06-05",
-    pricePerKg: 140,
-    availableKg: 980,
-    farmName: "Gomastapur Amrapali Gardens",
-    status: "delivered",
-    description:
-      "Deep-orange, low-fibre Amrapali mangoes that completed the full pre-order cycle. This batch has been confirmed delivered to all buyers.",
-    operatorName: "Nurul Absar",
-    minOrderKg: 15,
-    deliveryCharge: 110,
-  },
-  {
-    _id: "69c0ffee0000000000000004",
-    title: "Jamuna Catla Fish, Winter Catch",
-    cropName: "Catla Fish",
-    category: "Fish",
-    image: "https://upload.wikimedia.org/wikipedia/commons/e/e0/Catla_catla.JPG",
-    district: "Brahmanbaria",
-    harvestDate: "2027-01-15",
-    pricePerKg: 260,
-    availableKg: 750,
-    farmName: "Kirtipur Freshwater Fish Farm",
-    status: "open",
-    description:
-      "Fresh-water Catla from aerated ponds in Brahmanbaria, harvested to order in the winter window when the fish carry the best fat content. Chilled within an hour of harvest.",
-    operatorName: "Rafiqul Islam",
-    minOrderKg: 20,
-    deliveryCharge: 180,
-  },
-  {
-    _id: "69c0ffee0000000000000003",
-    title: "Natore Turmeric, Rabi Harvest",
-    cropName: "Turmeric",
-    category: "Spice",
-    image:
-      "https://upload.wikimedia.org/wikipedia/commons/a/ab/Turmeric_inflorescence.jpg",
-    district: "Natore",
-    harvestDate: "2027-04-02",
-    pricePerKg: 130,
-    availableKg: 1400,
-    farmName: "Barind Spice Growers",
-    status: "open",
-    description:
-      "High-curcumin turmeric rhizomes from Natore's rabi fields, dried naturally and cleaned for retail packs. Deep-orange stock suited to spice blenders and households.",
-    operatorName: "Hasan Mahmud",
-    minOrderKg: 25,
-    deliveryCharge: 160,
-  },
-  {
-    _id: "69c0ffee0000000000000002",
-    title: "Ishwardi Fresh Cow Milk, Daily Supply",
-    cropName: "Cow Milk",
-    category: "Honey & Dairy",
-    image:
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Glass_of_Milk_%2833657535532%29.jpg/1280px-Glass_of_Milk_%2833657535532%29.jpg",
-    district: "Pabna",
-    harvestDate: "2027-01-05",
-    pricePerKg: 90,
-    availableKg: 500,
-    farmName: "Ishwardi Dairy Collective",
-    status: "dispatched",
-    description:
-      "Pasteurised cow milk from Ishwardi's smallholder dairy collective, chilled within minutes of milking. This batch has left the farm and is on its way to buyers.",
-    operatorName: "Sohel Rana",
-    minOrderKg: 10,
-    deliveryCharge: 80,
-  },
-  {
-    _id: "69c0ffee0000000000000001",
-    title: "Sherpur Red Onion, Rabi Harvest",
-    cropName: "Red Onion",
-    category: "Vegetable",
-    image: "https://upload.wikimedia.org/wikipedia/commons/a/a2/Mixed_onions.jpg",
-    district: "Bogura",
-    harvestDate: "2027-03-12",
-    pricePerKg: 58,
-    availableKg: 4500,
-    farmName: "Sherpur Onion Farmers",
-    status: "open",
-    description:
-      "Colour-sorted red onion from Bogura's storers, cured for long keeping and sold straight from farm gates. Ideal for wholesale buyers and kitchen markets.",
-    operatorName: "Mofizur Rahman",
-    minOrderKg: 40,
-    deliveryCharge: 200,
-  },
-];
 
 export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const { id } = use(props.params);
-  // Mock lookup — replace this with a real API fetch later (the array above is mock data).
-  const batch = batches.find((b) => b._id === id);
+
+  const { data: session, isPending: sessionPending } = useSession();
+
+  const [batch, setBatch] = useState<BatchDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [harvestPassed, setHarvestPassed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [quantity, setQuantity] = useState(0);
   const [placed, setPlaced] = useState(false);
@@ -216,31 +51,123 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
-  if (!batch) {
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/v1/batch/${id}`);
+
+        // Invalid id (400) or unknown batch (404) → Next's not-found page.
+        if (response.status === 400 || response.status === 404) {
+          if (!cancelled) {
+            setMissing(true);
+            setLoading(false);
+          }
+          return;
+        }
+
+        const body = (await response.json().catch(() => null)) as
+          | { success: boolean; message: string; data: BatchDetail }
+          | null;
+
+        if (!response.ok || !body?.success) {
+          throw new Error(body?.message || `Request failed (${response.status}).`);
+        }
+        if (!cancelled) {
+          // The harvest date counts as passed once its day is over
+          // (checked here — render must stay pure).
+          const harvestDayEnd = new Date(body.data.harvestDate);
+          harvestDayEnd.setHours(23, 59, 59, 999);
+          setHarvestPassed(harvestDayEnd.getTime() < Date.now());
+          setBatch(body.data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load batch."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadKey]);
+
+  if (missing) notFound();
+
+  if (loading) {
     return (
-      <section className="bg-zinc-50 px-4 py-24">
-        <div className="mx-auto flex max-w-md flex-col items-center gap-4 text-center">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-            Harvest Batch Not Found
-          </h1>
-          <p className="text-sm text-zinc-600">
-            The harvest batch you are looking for does not exist or has been
-            removed.
-          </p>
+      <section className="bg-zinc-50 px-4 py-24 sm:px-6">
+        <div className="mx-auto max-w-6xl">
           <Link
             href="/batches"
-            className="inline-flex items-center justify-center rounded-md bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 transition-colors hover:text-green-700"
           >
+            <ArrowLeft className="h-4 w-4" />
             Back to Harvest Batches
           </Link>
+          <p className="mt-16 animate-pulse text-center text-sm text-zinc-500">
+            Loading batch…
+          </p>
         </div>
       </section>
     );
   }
 
+  if (error) {
+    return (
+      <section className="bg-zinc-50 px-4 py-24 sm:px-6">
+        <div className="mx-auto flex max-w-md flex-col items-center gap-4 text-center">
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="rounded-md bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
+          >
+            Try Again
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!batch) return null;
+
+  const role = session?.user?.role ?? null;
+  const signedIn = session !== null && session !== undefined;
+  const isPrivileged = role === "operator" || role === "admin";
+  const needsLogin = !sessionPending && !signedIn;
+
+  // ---- Pre-order availability ----------------------------------------
+  let blockReason: string | null = null;
+  if (batch.status === "cancelled") {
+    blockReason = "This batch was cancelled.";
+  } else if (batch.status === "dispatched") {
+    blockReason = "This batch has been dispatched.";
+  } else if (batch.status === "delivered") {
+    blockReason = "This batch has been delivered.";
+  } else if (batch.availableKg === 0) {
+    blockReason = "Sold out — every kilogram has been reserved.";
+  } else if (harvestPassed) {
+    blockReason = "The harvest date for this batch has passed.";
+  }
+
+  const unavailable = blockReason !== null;
+  const ctaDisabled = sessionPending || isPrivileged || unavailable;
+
   const clamp = (v: number) =>
     Math.min(Math.max(v, batch.minOrderKg), batch.availableKg);
-  const unavailable = batch.status !== "open" || batch.availableKg === 0;
   const qty = unavailable ? 0 : clamp(quantity);
   const subtotal = qty * batch.pricePerKg;
   const delivery = unavailable ? 0 : batch.deliveryCharge;
@@ -250,9 +177,11 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
       ? "Dispatched"
       : batch.status === "delivered"
         ? "Delivered"
-        : batch.availableKg === 0
-          ? "Sold Out"
-          : "Pre-Order Now";
+        : batch.status === "cancelled"
+          ? "Cancelled"
+          : batch.availableKg === 0
+            ? "Sold Out"
+            : "Pre-Order Now";
   const statusLabel =
     batch.status === "open"
       ? batch.availableKg === 0
@@ -260,13 +189,24 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
         : "Open"
       : batch.status === "dispatched"
         ? "Dispatched"
-        : "Delivered";
+        : batch.status === "delivered"
+          ? "Delivered"
+          : "Cancelled";
   const statusStyles =
     batch.status === "dispatched"
       ? "bg-amber-100 text-amber-700"
-      : batch.status === "delivered" || batch.availableKg > 0
+      : batch.status === "delivered"
         ? "bg-green-100 text-green-700"
-        : "bg-zinc-100 text-zinc-600";
+        : batch.status === "cancelled"
+          ? "bg-red-100 text-red-700"
+          : batch.availableKg > 0
+            ? "bg-green-100 text-green-700"
+            : "bg-zinc-100 text-zinc-600";
+
+  const availablePct =
+    batch.totalKg > 0
+      ? Math.round((batch.availableKg / batch.totalKg) * 100)
+      : 0;
 
   const meta = [
     { icon: MapPin, label: "District", value: batch.district },
@@ -288,6 +228,11 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
     },
   ];
 
+  const greenButtonClass =
+    "mt-6 block w-full rounded-md bg-green-600 px-5 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-green-700";
+  const disabledButtonClass =
+    "mt-6 block w-full cursor-not-allowed rounded-md bg-zinc-100 px-5 py-3 text-center text-sm font-semibold text-zinc-400";
+
   return (
     <section className="bg-zinc-50 px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
@@ -302,12 +247,20 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
         <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
           <div>
             <div className="relative overflow-hidden rounded-2xl">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={batch.image}
-                alt={batch.cropName}
-                className="aspect-[16/10] w-full object-cover"
-              />
+              {batch.image ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={batch.image}
+                    alt={batch.cropName}
+                    className="aspect-[16/10] w-full object-cover"
+                  />
+                </>
+              ) : (
+                <div className="flex aspect-[16/10] w-full items-center justify-center bg-zinc-100 text-sm text-zinc-400">
+                  No image
+                </div>
+              )}
               <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-700">
                 {batch.category}
               </span>
@@ -355,6 +308,30 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
                 <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
                   {batch.availableKg} kg available
                 </span>
+              </div>
+
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-xs text-zinc-500">
+                  <span>
+                    {batch.availableKg} kg of {batch.totalKg} kg available
+                  </span>
+                  <span className="font-medium text-zinc-700">
+                    {availablePct}%
+                  </span>
+                </div>
+                <div
+                  className="mt-1.5 h-2 overflow-hidden rounded-full bg-zinc-100"
+                  role="progressbar"
+                  aria-label="Available quantity"
+                  aria-valuenow={batch.availableKg}
+                  aria-valuemin={0}
+                  aria-valuemax={batch.totalKg}
+                >
+                  <div
+                    className="h-full rounded-full bg-green-600 transition-all"
+                    style={{ width: `${availablePct}%` }}
+                  />
+                </div>
               </div>
 
               <div className="mt-5">
@@ -421,26 +398,39 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={unavailable}
-                onClick={() => setPlaced(true)}
-                className={`mt-6 w-full rounded-md px-5 py-3 text-sm font-semibold transition-colors ${
-                  unavailable
-                    ? "cursor-not-allowed bg-zinc-100 text-zinc-400"
-                    : "bg-green-600 text-white hover:bg-green-700"
-                }`}
-              >
-                {buttonLabel}
-              </button>
-              {placed && !unavailable && (
-                <p className="mt-3 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                  Payment integration will be connected in the backend step.
+              {needsLogin ? (
+                <Link
+                  href={`/login?callbackUrl=${encodeURIComponent(
+                    `/batches/${batch._id}`
+                  )}`}
+                  className={greenButtonClass}
+                >
+                  Pre-Order Now
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled={ctaDisabled}
+                  onClick={() => setPlaced(true)}
+                  className={ctaDisabled ? disabledButtonClass : greenButtonClass}
+                >
+                  {buttonLabel}
+                </button>
+              )}
+
+              {isPrivileged && !sessionPending && (
+                <p className="mt-3 text-center text-sm text-zinc-500">
+                  Only buyers can place orders.
                 </p>
               )}
-              {unavailable && (
+              {!isPrivileged && blockReason && (
                 <p className="mt-3 text-center text-sm text-zinc-500">
-                  This batch is currently unavailable for pre-order.
+                  {blockReason}
+                </p>
+              )}
+              {placed && !ctaDisabled && (
+                <p className="mt-3 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
+                  Payment integration will be connected in the backend step.
                 </p>
               )}
             </div>
