@@ -1,7 +1,15 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { toast } from "react-toastify";
 
+import { useSession } from "@/app/lib/auth-client";
 import { districtsByDivision } from "@/app/lib/districts";
 import { uploadToImgbb } from "@/app/lib/imgbb";
 import {
@@ -10,48 +18,17 @@ import {
   primaryButtonClass,
 } from "@/components/formStyles";
 
-type CropCategory =
-  | "Fruit"
-  | "Vegetable"
-  | "Rice & Grain"
-  | "Fish"
-  | "Honey & Dairy"
-  | "Spice";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-// Mock active crops — replace with a GET /api/crops fetch later.
-const MOCK_CROPS: { name: string; category: CropCategory }[] = [
-  { name: "Himsagar Mango", category: "Fruit" },
-  { name: "Bombay Lychee", category: "Fruit" },
-  { name: "Chinigura Rice", category: "Rice & Grain" },
-  { name: "Red Onion", category: "Vegetable" },
-  { name: "Catla Fish", category: "Fish" },
-  { name: "Sundarbans Honey", category: "Honey & Dairy" },
-  { name: "Turmeric", category: "Spice" },
-];
-
-/** Mirrors the MongoDB `batches` schema. */
-type BatchDocument = {
-  title: string;
-  cropName: string;
-  category: string;
-  district: string;
-  farmName: string;
-  harvestDate: string;
-  pricePerKg: number;
-  availableKg: number;
-  minOrderKg: number;
-  deliveryCharge: number;
-  image: string;
-  description: string;
-  status: "open";
-  createdAt: Date;
-  updatedAt: Date;
+/** Only the fields the Crop dropdown needs from `GET /api/v1/crop`. */
+type CropOption = {
+  _id: string;
+  name: string;
 };
 
 type BatchForm = {
   title: string;
-  cropName: string;
-  category: CropCategory | "";
+  cropId: string;
   district: string;
   farmName: string;
   harvestDate: string;
@@ -65,8 +42,7 @@ type BatchForm = {
 
 const EMPTY_FORM: BatchForm = {
   title: "",
-  cropName: "",
-  category: "",
+  cropId: "",
   district: "",
   farmName: "",
   harvestDate: "",
@@ -81,23 +57,83 @@ const EMPTY_FORM: BatchForm = {
 const panelClass =
   "rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6";
 
+type ApiResponse<T> = {
+  success: boolean;
+  message: string;
+  data: T;
+};
+
+/** Calls the backend API and resolves with `data`, or throws the server message. */
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
+
+  if (!response.ok || !body?.success) {
+    throw new Error(body?.message || `Request failed (${response.status}).`);
+  }
+
+  return body.data;
+}
+
 export default function AddBatchPage() {
+  const { data: session, isPending } = useSession();
+  const user = session?.user;
+  const isVerified = user?.isVerified === true;
+
   const [form, setForm] = useState<BatchForm>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [crops, setCrops] = useState<CropOption[]>([]);
+  const [cropsLoading, setCropsLoading] = useState(true);
+  const [cropsError, setCropsError] = useState<string | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const uploadIdRef = useRef(0);
+  const farmPrefilledRef = useRef(false);
+
+  // Load the active master crops for the dropdown.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCrops = async () => {
+      setCropsLoading(true);
+      setCropsError(null);
+      try {
+        const data = await apiRequest<CropOption[]>("/api/v1/crop?isActive=true");
+        if (!cancelled) setCrops(data);
+      } catch (err) {
+        if (!cancelled) {
+          setCropsError(
+            err instanceof Error ? err.message : "Failed to load crops."
+          );
+        }
+      } finally {
+        if (!cancelled) setCropsLoading(false);
+      }
+    };
+
+    void loadCrops();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Pre-fill Farm Name from the session once it loads (still editable).
+  useEffect(() => {
+    const sessionFarmName = user?.farmName;
+    if (farmPrefilledRef.current || !sessionFarmName) return;
+    farmPrefilledRef.current = true;
+    setForm((prev) =>
+      prev.farmName ? prev : { ...prev, farmName: sessionFarmName }
+    );
+  }, [user?.farmName]);
 
   const update = (patch: Partial<BatchForm>) => {
     setForm((prev) => ({ ...prev, ...patch }));
     setError(null);
     setSaved(false);
-  };
-
-  const handleCropChange = (cropName: string) => {
-    const crop = MOCK_CROPS.find((item) => item.name === cropName);
-    update({ cropName, category: crop ? crop.category : "" });
   };
 
   const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -130,12 +166,17 @@ export default function AddBatchPage() {
     setImageUploading(false);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (imageUploading) return;
+    if (submitting || imageUploading) return;
+    if (!user) return setError("Please log in to add a batch.");
+    if (!isVerified)
+      return setError(
+        "Your account is waiting for admin verification. You can create batches after you are verified."
+      );
     if (!form.title.trim()) return setError("Batch title is required.");
-    if (!form.cropName) return setError("Please select a crop.");
+    if (!form.cropId) return setError("Please select a crop.");
     if (!form.district) return setError("District is required.");
     if (!form.farmName.trim()) return setError("Farm name is required.");
     if (!form.harvestDate) return setError("Harvest date is required.");
@@ -149,30 +190,40 @@ export default function AddBatchPage() {
       return setError("Delivery charge is required.");
     if (!form.description.trim()) return setError("Description is required.");
 
-    const now = new Date();
-    const newBatch: BatchDocument = {
-      title: form.title.trim(),
-      cropName: form.cropName,
-      category: form.category,
-      district: form.district,
-      farmName: form.farmName.trim(),
-      harvestDate: form.harvestDate,
-      pricePerKg: Number(form.pricePerKg),
-      availableKg: Number(form.availableKg),
-      minOrderKg: Number(form.minOrderKg),
-      deliveryCharge: Number(form.deliveryCharge),
-      image: form.image,
-      description: form.description.trim(),
-      status: "open",
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    console.log("New Batch:", newBatch);
-    setForm(EMPTY_FORM);
+    setSubmitting(true);
     setError(null);
-    setImageError(null);
-    setSaved(true);
+    setSaved(false);
+
+    try {
+      await apiRequest(`/api/v1/batch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cropId: form.cropId,
+          title: form.title.trim(),
+          district: form.district,
+          farmName: form.farmName.trim(),
+          harvestDate: form.harvestDate,
+          pricePerKg: Number(form.pricePerKg),
+          totalKg: Number(form.availableKg),
+          minOrderKg: Number(form.minOrderKg),
+          deliveryCharge: Number(form.deliveryCharge),
+          image: form.image,
+          description: form.description.trim(),
+          operatorName: user.name ?? "",
+          operatorEmail: user.email ?? "",
+        }),
+      });
+
+      setForm({ ...EMPTY_FORM, farmName: user.farmName || form.farmName });
+      setImageError(null);
+      setSaved(true);
+      toast.success("Batch created successfully!");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create batch.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -188,6 +239,15 @@ export default function AddBatchPage() {
 
       <form onSubmit={handleSubmit} noValidate className={panelClass}>
         <div className="space-y-4">
+          {!isPending && !isVerified && (
+            <div
+              role="status"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800"
+            >
+              Your account is waiting for admin verification. You can create
+              batches after you are verified.
+            </div>
+          )}
           {error && (
             <p
               role="alert"
@@ -198,7 +258,7 @@ export default function AddBatchPage() {
           )}
           {saved && (
             <p className="rounded-lg border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm text-green-700">
-              Batch logged to console — ready for backend API.
+              Batch created — buyers can now pre-order it.
             </p>
           )}
 
@@ -223,17 +283,31 @@ export default function AddBatchPage() {
               </label>
               <select
                 id="batch-crop"
-                value={form.cropName}
-                onChange={(event) => handleCropChange(event.target.value)}
+                value={form.cropId}
+                onChange={(event) => update({ cropId: event.target.value })}
                 className={inputClass}
               >
-                <option value="">Select a crop</option>
-                {MOCK_CROPS.map((crop) => (
-                  <option key={crop.name} value={crop.name}>
-                    {crop.name}
-                  </option>
-                ))}
+                <option value="">
+                  {cropsLoading ? "Loading crops..." : "Select a crop"}
+                </option>
+                {!cropsLoading &&
+                  !cropsError &&
+                  crops.map((crop) => (
+                    <option key={crop._id} value={crop._id}>
+                      {crop.name}
+                    </option>
+                  ))}
               </select>
+              {cropsError && (
+                <p role="alert" className="text-xs text-red-600">
+                  {cropsError}
+                </p>
+              )}
+              {!cropsLoading && !cropsError && crops.length === 0 && (
+                <p className="text-xs text-zinc-500">
+                  No active crops available yet.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -418,10 +492,14 @@ export default function AddBatchPage() {
 
           <button
             type="submit"
-            disabled={imageUploading}
+            disabled={isPending || !isVerified || submitting || imageUploading}
             className={primaryButtonClass}
           >
-            {imageUploading ? "Uploading image…" : "Add Batch"}
+            {submitting
+              ? "Adding batch…"
+              : imageUploading
+                ? "Uploading image…"
+                : "Add Batch"}
           </button>
         </div>
       </form>
