@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin, Package, Sprout, User } from "lucide-react";
 
 import { useSession } from "@/app/lib/auth-client";
+import { districtsByDivision } from "@/app/lib/districts";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -44,7 +45,11 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [quantity, setQuantity] = useState(0);
-  const [placed, setPlaced] = useState(false);
+  const [buyerPhone, setBuyerPhone] = useState("");
+  const [deliveryDistrict, setDeliveryDistrict] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [placing, setPlacing] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
   const [noticeType, setNoticeType] = useState<"Feedback" | "Complaint">(
     "Feedback"
   );
@@ -166,6 +171,10 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const unavailable = blockReason !== null;
   const ctaDisabled = sessionPending || isPrivileged || unavailable;
 
+  // Buyer contact fields only appear when the pre-order button is usable.
+  const showBuyerFields =
+    !sessionPending && signedIn && !isPrivileged && !unavailable;
+
   const clamp = (v: number) =>
     Math.min(Math.max(v, batch.minOrderKg), batch.availableKg);
   const qty = unavailable ? 0 : clamp(quantity);
@@ -232,6 +241,69 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
     "mt-6 block w-full rounded-md bg-green-600 px-5 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-green-700";
   const disabledButtonClass =
     "mt-6 block w-full cursor-not-allowed rounded-md bg-zinc-100 px-5 py-3 text-center text-sm font-semibold text-zinc-400";
+  const fieldClass =
+    "mt-2 w-full rounded-md border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-green-600 focus:outline-none";
+
+  // Signed-in buyer flow: validate, init the order, then hand off to Stripe.
+  const handlePreorder = async () => {
+    if (placing || !session?.user) return;
+    setOrderError(null);
+
+    if (!buyerPhone.trim()) {
+      setOrderError("Phone number is required.");
+      return;
+    }
+    if (!deliveryDistrict) {
+      setOrderError("Delivery district is required.");
+      return;
+    }
+    if (!deliveryAddress.trim()) {
+      setOrderError("Delivery address is required.");
+      return;
+    }
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < batch.minOrderKg ||
+      quantity > batch.availableKg
+    ) {
+      setOrderError(
+        `Quantity must be a whole number between ${batch.minOrderKg} kg and ${batch.availableKg} kg.`
+      );
+      return;
+    }
+
+    setPlacing(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/order/init`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          batchId: batch._id,
+          quantityKg: quantity,
+          buyerName: session.user.name,
+          buyerEmail: session.user.email,
+          buyerPhone: buyerPhone.trim(),
+          deliveryDistrict,
+          deliveryAddress: deliveryAddress.trim(),
+        }),
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { success: boolean; message: string; data: { gatewayUrl: string } }
+        | null;
+
+      if (!response.ok || !body?.success || !body.data.gatewayUrl) {
+        throw new Error(body?.message || `Request failed (${response.status}).`);
+      }
+
+      // Full page hand-off to the Stripe Checkout hosted page.
+      window.location.href = body.data.gatewayUrl;
+    } catch (err) {
+      setOrderError(
+        err instanceof Error ? err.message : "Could not start checkout."
+      );
+      setPlacing(false);
+    }
+  };
 
   return (
     <section className="bg-zinc-50 px-4 py-10 sm:px-6">
@@ -398,6 +470,77 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
                 </div>
               </div>
 
+              {showBuyerFields && (
+                <div className="mt-5 space-y-4 border-t border-zinc-100 pt-4">
+                  <div>
+                    <label
+                      htmlFor="buyer-phone"
+                      className="text-sm font-medium text-zinc-700"
+                    >
+                      Phone Number
+                    </label>
+                    <input
+                      id="buyer-phone"
+                      type="tel"
+                      value={buyerPhone}
+                      onChange={(e) => {
+                        setBuyerPhone(e.target.value);
+                        setOrderError(null);
+                      }}
+                      placeholder="01XXXXXXXXX"
+                      className={fieldClass}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="delivery-district"
+                      className="text-sm font-medium text-zinc-700"
+                    >
+                      Delivery District
+                    </label>
+                    <select
+                      id="delivery-district"
+                      value={deliveryDistrict}
+                      onChange={(e) => {
+                        setDeliveryDistrict(e.target.value);
+                        setOrderError(null);
+                      }}
+                      className={fieldClass}
+                    >
+                      <option value="">Select a district</option>
+                      {districtsByDivision.map((group) => (
+                        <optgroup key={group.division} label={group.division}>
+                          {group.districts.map((district) => (
+                            <option key={district} value={district}>
+                              {district}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="delivery-address"
+                      className="text-sm font-medium text-zinc-700"
+                    >
+                      Delivery Address
+                    </label>
+                    <textarea
+                      id="delivery-address"
+                      rows={2}
+                      value={deliveryAddress}
+                      onChange={(e) => {
+                        setDeliveryAddress(e.target.value);
+                        setOrderError(null);
+                      }}
+                      placeholder="House, road, area…"
+                      className={`${fieldClass} resize-none`}
+                    />
+                  </div>
+                </div>
+              )}
+
               {needsLogin ? (
                 <Link
                   href={`/login?callbackUrl=${encodeURIComponent(
@@ -410,11 +553,13 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
               ) : (
                 <button
                   type="button"
-                  disabled={ctaDisabled}
-                  onClick={() => setPlaced(true)}
-                  className={ctaDisabled ? disabledButtonClass : greenButtonClass}
+                  disabled={ctaDisabled || placing}
+                  onClick={() => void handlePreorder()}
+                  className={
+                    ctaDisabled || placing ? disabledButtonClass : greenButtonClass
+                  }
                 >
-                  {buttonLabel}
+                  {placing ? "Redirecting to payment..." : buttonLabel}
                 </button>
               )}
 
@@ -428,9 +573,12 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
                   {blockReason}
                 </p>
               )}
-              {placed && !ctaDisabled && (
-                <p className="mt-3 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                  Payment integration will be connected in the backend step.
+              {orderError && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                  {orderError}
                 </p>
               )}
             </div>
