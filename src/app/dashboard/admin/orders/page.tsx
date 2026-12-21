@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 type OrderStatus =
   | "pending"
@@ -12,137 +14,53 @@ type OrderStatus =
 
 type PaymentStatus = "unpaid" | "paid" | "refund_pending";
 
-/** Platform-wide buyer pre-order (orders API not built yet). */
+/** Platform-wide buyer pre-order from `GET /api/v1/order`. */
 type PlatformOrder = {
   _id: string;
   tranId: string;
-  orderDate: string;
+  batchId: string;
   batchTitle: string;
   cropName: string;
   buyerName: string;
   deliveryDistrict: string;
-  farmName: string;
   quantityKg: number;
   totalAmount: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  createdAt: string;
+  /** Joined in from `GET /api/v1/batch` — orders don't carry these fields. */
+  farmName: string;
+  operatorName: string;
 };
 
-// TODO: replace with GET /api/v1/order
-const MOCK_ORDERS: PlatformOrder[] = [
-  {
-    _id: "69c0ffee00000000000000d1",
-    tranId: "TRX-9F2K8M4L",
-    orderDate: "2026-11-14",
-    batchTitle: "Rajshahi Himshagor Mango, Early Harvest",
-    cropName: "Himshahor Mango",
-    buyerName: "Rahim Uddin",
-    deliveryDistrict: "Dhaka",
-    farmName: "GreenGrass",
-    quantityKg: 25,
-    totalAmount: 3000,
-    status: "confirmed",
-    paymentStatus: "paid",
-  },
-  {
-    _id: "69c0ffee00000000000000d2",
-    tranId: "TRX-7QW1N5P9",
-    orderDate: "2026-11-16",
-    batchTitle: "Rajshahi Himshagor Mango, Early Harvest",
-    cropName: "Himshahor Mango",
-    buyerName: "Fatema Akter",
-    deliveryDistrict: "Chattogram",
-    farmName: "GreenGrass",
-    quantityKg: 15,
-    totalAmount: 1800,
-    status: "dispatched",
-    paymentStatus: "paid",
-  },
-  {
-    _id: "69c0ffee00000000000000d3",
-    tranId: "TRX-4RT8V2X6",
-    orderDate: "2026-11-08",
-    batchTitle: "Bogura Potato, Winter Reserve",
-    cropName: "Diamonda Potato",
-    buyerName: "Karim Hossain",
-    deliveryDistrict: "Rajshahi",
-    farmName: "Barind Agro Farm",
-    quantityKg: 40,
-    totalAmount: 4800,
-    status: "delivered",
-    paymentStatus: "paid",
-  },
-  {
-    _id: "69c0ffee00000000000000d4",
-    tranId: "TRX-2HY6B3J7",
-    orderDate: "2026-11-18",
-    batchTitle: "Bogura Potato, Winter Reserve",
-    cropName: "Diamonda Potato",
-    buyerName: "Nusrat Jahan",
-    deliveryDistrict: "Sylhet",
-    farmName: "Barind Agro Farm",
-    quantityKg: 10,
-    totalAmount: 1200,
-    status: "cancelled",
-    paymentStatus: "refund_pending",
-  },
-  {
-    _id: "69c0ffee00000000000000d5",
-    tranId: "TRX-6LC5Z1K8",
-    orderDate: "2026-11-20",
-    batchTitle: "Cumilla Lime, Fresh Pick",
-    cropName: "Desi Lime",
-    buyerName: "Mehedi Hasan",
-    deliveryDistrict: "Khulna",
-    farmName: "Meghna Citrus",
-    quantityKg: 20,
-    totalAmount: 2400,
-    status: "pending",
-    paymentStatus: "unpaid",
-  },
-  {
-    _id: "69c0ffee00000000000000d6",
-    tranId: "TRX-1MN9C4R2",
-    orderDate: "2026-11-12",
-    batchTitle: "Cumilla Lime, Fresh Pick",
-    cropName: "Desi Lime",
-    buyerName: "Sabina Yeasmin",
-    deliveryDistrict: "Cumilla",
-    farmName: "Meghna Citrus",
-    quantityKg: 8,
-    totalAmount: 960,
-    status: "failed",
-    paymentStatus: "unpaid",
-  },
-  {
-    _id: "69c0ffee00000000000000d7",
-    tranId: "TRX-8KD3T7W5",
-    orderDate: "2026-11-10",
-    batchTitle: "Rajshahi Himshagor Mango, Early Harvest",
-    cropName: "Himshahor Mango",
-    buyerName: "Abdul Malek",
-    deliveryDistrict: "Dhaka",
-    farmName: "GreenGrass",
-    quantityKg: 12,
-    totalAmount: 1440,
-    status: "delivered",
-    paymentStatus: "paid",
-  },
-  {
-    _id: "69c0ffee00000000000000d8",
-    tranId: "TRX-3PJ7F9Q4",
-    orderDate: "2026-11-21",
-    batchTitle: "Bogura Potato, Winter Reserve",
-    cropName: "Diamonda Potato",
-    buyerName: "Shirin Akter",
-    deliveryDistrict: "Bogura",
-    farmName: "Barind Agro Farm",
-    quantityKg: 30,
-    totalAmount: 3600,
-    status: "pending",
-    paymentStatus: "unpaid",
-  },
-];
+/** Batch row used only to join farm/operator names onto each order. */
+type BatchSummary = {
+  _id: string;
+  farmName: string;
+  operatorName: string;
+};
+
+type BatchListResponse = {
+  batches: BatchSummary[];
+};
+
+type ApiResponse<T> = {
+  success: boolean;
+  message: string;
+  data: T;
+};
+
+/** Calls the backend API and resolves with `data`, or throws the server message. */
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
+
+  if (!response.ok || !body?.success) {
+    throw new Error(body?.message || `Request failed (${response.status}).`);
+  }
+
+  return body.data;
+}
 
 const ORDER_FILTERS = [
   { key: "all", label: "All" },
@@ -180,20 +98,74 @@ const statePanelClass =
 const titleCase = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ");
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", {
+const formatDate = (iso: string) => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+};
 
 export default function AllOrdersPage() {
+  const [orders, setOrders] = useState<PlatformOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrderFilterKey>("all");
 
+  // Every order on the platform, plus batches for the farm/operator column.
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const [orderRows, batchList] = await Promise.all([
+          apiRequest<PlatformOrder[]>("/api/v1/order"),
+          apiRequest<BatchListResponse>("/api/v1/batch?limit=200"),
+        ]);
+
+        if (cancelled) return;
+
+        const batches = batchList.batches ?? [];
+        const batchById = new Map(batches.map((batch) => [batch._id, batch]));
+
+        // Orders are newest-first from the API; join farm/operator per batch.
+        setOrders(
+          (Array.isArray(orderRows) ? orderRows : []).map((order) => {
+            const batch = batchById.get(order.batchId);
+            return {
+              ...order,
+              farmName: batch?.farmName ?? "",
+              operatorName: batch?.operatorName ?? "",
+            };
+          })
+        );
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : "Failed to load orders."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
   const visibleOrders = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return MOCK_ORDERS.filter((order) => {
+    return orders.filter((order) => {
       if (filter !== "all" && order.status !== filter) return false;
       if (!term) return true;
       return (
@@ -201,23 +173,24 @@ export default function AllOrdersPage() {
         order.buyerName.toLowerCase().includes(term) ||
         order.batchTitle.toLowerCase().includes(term) ||
         order.cropName.toLowerCase().includes(term) ||
-        order.farmName.toLowerCase().includes(term)
+        order.farmName.toLowerCase().includes(term) ||
+        order.operatorName.toLowerCase().includes(term)
       );
     });
-  }, [search, filter]);
+  }, [orders, search, filter]);
 
   const stats = useMemo(() => {
-    const active = MOCK_ORDERS.filter((order) =>
+    const active = orders.filter((order) =>
       ["confirmed", "dispatched"].includes(order.status)
     ).length;
-    const delivered = MOCK_ORDERS.filter(
+    const delivered = orders.filter(
       (order) => order.status === "delivered"
     ).length;
-    const revenue = MOCK_ORDERS.filter(
-      (order) => order.paymentStatus === "paid"
-    ).reduce((sum, order) => sum + order.totalAmount, 0);
-    return { total: MOCK_ORDERS.length, active, delivered, revenue };
-  }, []);
+    const revenue = orders
+      .filter((order) => order.paymentStatus === "paid")
+      .reduce((sum, order) => sum + order.totalAmount, 0);
+    return { total: orders.length, active, delivered, revenue };
+  }, [orders]);
 
   const statCards: { label: string; value: string; hint: string; tone: string }[] =
     [
@@ -248,6 +221,54 @@ export default function AllOrdersPage() {
     ];
 
   const hasActiveFilters = filter !== "all" || search.trim() !== "";
+
+  // Loading / error gate — signed-in admins only ever see one of these first.
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <header>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+            All Orders
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Monitor all buyer pre-orders and payment statuses across the platform.
+          </p>
+        </header>
+        <div className={statePanelClass}>
+          <p className="animate-pulse text-sm text-zinc-500">
+            Loading all orders…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="space-y-6">
+        <header>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+            All Orders
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Monitor all buyer pre-orders and payment statuses across the platform.
+          </p>
+        </header>
+        <div className={statePanelClass}>
+          <p role="alert" className="text-sm text-red-600">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="mt-4 rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition-colors hover:border-green-600 hover:text-green-700"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -310,7 +331,17 @@ export default function AllOrdersPage() {
       </div>
 
       {/* Orders table */}
-      {visibleOrders.length === 0 ? (
+      {orders.length === 0 ? (
+        <div className={statePanelClass}>
+          <h2 className="text-base font-semibold text-zinc-900">
+            No orders yet
+          </h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            Once buyers start pre-ordering across the platform, every order will
+            be listed here.
+          </p>
+        </div>
+      ) : visibleOrders.length === 0 ? (
         <div className={statePanelClass}>
           <h2 className="text-base font-semibold text-zinc-900">
             No orders found
@@ -352,7 +383,7 @@ export default function AllOrdersPage() {
                   <td className="px-4 py-3">
                     <p className="font-medium text-zinc-900">{order.tranId}</p>
                     <p className="mt-0.5 text-xs text-zinc-500">
-                      {formatDate(order.orderDate)}
+                      {formatDate(order.createdAt)}
                     </p>
                   </td>
                   <td className="px-4 py-3">
@@ -371,7 +402,14 @@ export default function AllOrdersPage() {
                       {order.deliveryDistrict}
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-zinc-700">{order.farmName}</td>
+                  <td className="px-4 py-3">
+                    <p className="font-medium text-zinc-800">
+                      {order.farmName || "—"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-zinc-500">
+                      {order.operatorName || "—"}
+                    </p>
+                  </td>
                   <td className="whitespace-nowrap px-4 py-3 text-zinc-700">
                     {order.quantityKg} kg
                   </td>
