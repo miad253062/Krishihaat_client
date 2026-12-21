@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin, Package, Sprout, User } from "lucide-react";
@@ -56,6 +56,10 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
+  // Which user the buyer fields were already prefilled for (so a re-render or
+  // session refresh never clobbers edits the buyer already made).
+  const prefilledForRef = useRef<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -88,6 +92,8 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
           harvestDayEnd.setHours(23, 59, 59, 999);
           setHarvestPassed(harvestDayEnd.getTime() < Date.now());
           setBatch(body.data);
+          // Start at the batch minimum so the stepper/input begin valid.
+          setQuantity(body.data.minOrderKg);
         }
       } catch (err) {
         if (!cancelled) {
@@ -106,6 +112,22 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
       cancelled = true;
     };
   }, [id, reloadKey]);
+
+  // Prefill the buyer's saved delivery details from the BetterAuth profile
+  // (`session.user` carries the `phone` / `district` / `address` additional
+  // fields). Only fills fields the buyer hasn't touched, and only once per
+  // signed-in user, so everything stays editable before submitting.
+  useEffect(() => {
+    if (sessionPending) return;
+
+    const user = session?.user;
+    if (!user || prefilledForRef.current === user.id) return;
+    prefilledForRef.current = user.id;
+
+    setBuyerPhone((prev) => prev || user.phone?.trim() || "");
+    setDeliveryDistrict((prev) => prev || user.district?.trim() || "");
+    setDeliveryAddress((prev) => prev || user.address?.trim() || "");
+  }, [session, sessionPending]);
 
   if (missing) notFound();
 
@@ -178,6 +200,15 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const clamp = (v: number) =>
     Math.min(Math.max(v, batch.minOrderKg), batch.availableKg);
   const qty = unavailable ? 0 : clamp(quantity);
+  // Raw value shown in the input — the only reason to complain is a quantity
+  // outside [minOrderKg, availableKg] or a non-whole number.
+  const quantityError: string | null =
+    unavailable ||
+    (Number.isInteger(quantity) &&
+      quantity >= batch.minOrderKg &&
+      quantity <= batch.availableKg)
+      ? null
+      : `Quantity must be a whole number between ${batch.minOrderKg} kg and ${batch.availableKg} kg.`;
   const subtotal = qty * batch.pricePerKg;
   const delivery = unavailable ? 0 : batch.deliveryCharge;
   const total = subtotal + delivery;
@@ -261,14 +292,8 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
       setOrderError("Delivery address is required.");
       return;
     }
-    if (
-      !Number.isInteger(quantity) ||
-      quantity < batch.minOrderKg ||
-      quantity > batch.availableKg
-    ) {
-      setOrderError(
-        `Quantity must be a whole number between ${batch.minOrderKg} kg and ${batch.availableKg} kg.`
-      );
+    if (quantityError) {
+      setOrderError(quantityError);
       return;
     }
 
@@ -418,7 +443,7 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
                     type="button"
                     aria-label="Decrease quantity"
                     disabled={unavailable}
-                    onClick={() => setQuantity(clamp(qty - batch.minOrderKg))}
+                    onClick={() => setQuantity((v) => clamp(Math.round(v) - 1))}
                     className="h-10 w-10 shrink-0 rounded-md border border-zinc-300 text-lg leading-none text-zinc-700 transition-colors hover:border-green-600 hover:text-green-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     −
@@ -428,25 +453,38 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
                     type="number"
                     min={batch.minOrderKg}
                     max={batch.availableKg}
-                    step={batch.minOrderKg}
-                    value={qty}
+                    step={1}
+                    value={quantity}
                     disabled={unavailable}
-                    onChange={(e) => setQuantity(Number(e.target.value))}
+                    onChange={(e) => {
+                      setQuantity(e.target.value === "" ? 0 : Number(e.target.value));
+                      setOrderError(null);
+                    }}
                     className="h-10 w-full rounded-md border border-zinc-300 px-3 text-center text-sm text-zinc-900 focus:border-green-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
                   <button
                     type="button"
                     aria-label="Increase quantity"
                     disabled={unavailable}
-                    onClick={() => setQuantity(clamp(qty + batch.minOrderKg))}
+                    onClick={() => setQuantity((v) => clamp(Math.round(v) + 1))}
                     className="h-10 w-10 shrink-0 rounded-md border border-zinc-300 text-lg leading-none text-zinc-700 transition-colors hover:border-green-600 hover:text-green-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     +
                   </button>
                 </div>
-                <p className="mt-1.5 text-xs text-zinc-400">
-                  Minimum order {batch.minOrderKg} kg
-                </p>
+                {quantityError ? (
+                  <p
+                    role="alert"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                  >
+                    {quantityError}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 text-xs text-zinc-400">
+                    Minimum order {batch.minOrderKg} kg — order in 1 kg steps, up
+                    to {batch.availableKg} kg
+                  </p>
+                )}
               </div>
 
               <div className="mt-5 space-y-2 border-t border-zinc-100 pt-4 text-sm">
