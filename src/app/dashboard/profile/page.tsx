@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { toast } from "react-toastify";
-import { Mail, MapPin, Phone, ShieldCheck, User } from "lucide-react";
+import { Mail } from "lucide-react";
 
 import { authClient, useSession } from "@/app/lib/auth-client";
 import { districtsByDivision } from "@/app/lib/districts";
@@ -24,6 +24,13 @@ import {
 import type { ProfileForm, ProfileUser } from "@/types";
 
 const MOCK_PHONE = "01712-345678";
+
+/** Badge tone per role shown in the profile header. */
+const ROLE_BADGE: Record<string, string> = {
+  user: "bg-zinc-100 text-zinc-700",
+  operator: "bg-green-100 text-green-700",
+  admin: "bg-sky-100 text-sky-700",
+};
 
 /** `ProfileUser` in @/types doesn't declare these better-auth fields yet. */
 type SessionProfileUser = ProfileUser & {
@@ -85,10 +92,6 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
 
   const role = user.role?.trim() || "user";
   const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
-  const location = [form.district, form.upazila, form.deliveryAddress]
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .join(", ");
 
   const setField = (field: keyof ProfileFormState, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -201,231 +204,224 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
 
   return (
     <main className="flex flex-1 items-start justify-center bg-zinc-50 px-4 py-10 sm:py-14">
-      <div className={cardClass}>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-          Complete your profile
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Keep your details up to date for deliveries.
-        </p>
+      <div className="w-full max-w-4xl space-y-6">
+        {/* Header card: identity on the left, photo controls on the right */}
+        <section className="rounded-xl border border-zinc-200 bg-white p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 items-center gap-4">
+              {displayImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={displayImage}
+                  alt="Profile photo"
+                  className="h-20 w-20 shrink-0 rounded-full object-cover ring-2 ring-green-100"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-green-600 text-2xl font-semibold text-white"
+                >
+                  {initial}
+                </span>
+              )}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="truncate text-xl font-bold tracking-tight text-zinc-900">
+                    {user.name || "Your name"}
+                  </h1>
+                  <span
+                    className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      ROLE_BADGE[role] ?? ROLE_BADGE.user
+                    }`}
+                  >
+                    {roleLabel}
+                  </span>
+                </div>
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-zinc-500">
+                  <Mail className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
+                  <span className="truncate">{user.email}</span>
+                </p>
+              </div>
+            </div>
 
-        <div className="mt-6 flex items-center gap-4">
-          {displayImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={displayImage}
-              alt="Profile photo"
-              className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-green-100"
-            />
-          ) : (
-            <span
-              aria-hidden="true"
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-green-600 text-xl font-semibold text-white"
-            >
-              {initial}
-            </span>
-          )}
-          <div className="flex flex-col items-start gap-1.5">
-            <input
-              id="photo"
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={handlePhotoChange}
-            />
-            <label
-              htmlFor="photo"
-              className="cursor-pointer rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:border-green-600 hover:text-green-700"
-            >
-              {photoLabel}
-            </label>
-            {displayImage && (
-              <button
-                type="button"
-                onClick={removePhoto}
-                className="text-xs text-zinc-500 transition-colors hover:text-red-600"
-              >
-                Remove photo
-              </button>
-            )}
-            {photoUploading && (
-              <p className="text-xs text-zinc-500">Uploading photo…</p>
-            )}
-            {!photoUploading && photoUrl && photoUrl !== "" && (
-              <p className="text-xs text-green-700">Photo uploaded ✓</p>
-            )}
-            {photoError && (
-              <p className="text-xs text-red-600">{photoError}</p>
-            )}
-          </div>
-        </div>
-
-        {/* Profile summary */}
-        <dl className="mt-6 grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm sm:grid-cols-2">
-          <div className="flex items-start gap-2.5">
-            <User className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="text-xs text-zinc-500">Name</dt>
-              <dd className="truncate font-medium text-zinc-900">
-                {form.name || "—"}
-              </dd>
+            <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="photo"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={handlePhotoChange}
+                />
+                <label
+                  htmlFor="photo"
+                  className="cursor-pointer rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:border-green-600 hover:text-green-700"
+                >
+                  {photoLabel}
+                </label>
+                {displayImage && (
+                  <button
+                    type="button"
+                    onClick={removePhoto}
+                    className="rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-500 transition-colors hover:border-red-200 hover:text-red-600"
+                  >
+                    Remove photo
+                  </button>
+                )}
+              </div>
+              {(photoUploading || photoError || (photoUrl && photoUrl !== "")) && (
+                <div className="text-xs sm:text-right">
+                  {photoUploading && (
+                    <p className="text-zinc-500">Uploading photo…</p>
+                  )}
+                  {!photoUploading && photoUrl && photoUrl !== "" && (
+                    <p className="text-green-700">Photo uploaded ✓</p>
+                  )}
+                  {photoError && <p className="text-red-600">{photoError}</p>}
+                </div>
+              )}
             </div>
           </div>
+        </section>
 
-          <div className="flex items-start gap-2.5">
-            <Mail className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="text-xs text-zinc-500">Email</dt>
-              <dd className="truncate font-medium text-zinc-900">
-                {user.email}
-              </dd>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2.5">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="text-xs text-zinc-500">Role</dt>
-              <dd className="truncate font-medium text-zinc-900">{roleLabel}</dd>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2.5">
-            <Phone className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="text-xs text-zinc-500">Phone Number</dt>
-              <dd className="truncate font-medium text-zinc-900">
-                {form.phone || "—"}
-              </dd>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2.5 sm:col-span-2">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
-            <div className="min-w-0">
-              <dt className="text-xs text-zinc-500">District / Address</dt>
-              <dd className="truncate font-medium text-zinc-900">
-                {location || "—"}
-              </dd>
-            </div>
-          </div>
-        </dl>
-
-        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+        {/* Form card: two structured columns of related fields */}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="rounded-xl border border-zinc-200 bg-white p-6"
+        >
           {error && (
             <p
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+              className="mb-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
             >
               {error}
             </p>
           )}
 
-          <div className="space-y-1.5">
-            <label htmlFor="name" className={labelClass}>
-              Full Name
-            </label>
-            <input
-              id="name"
-              type="text"
-              autoComplete="name"
-              value={form.name}
-              onChange={(event) => setField("name", event.target.value)}
-              className={inputClass}
-            />
-          </div>
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+                Personal Details
+              </h2>
+              <div className="mt-3 grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="name" className={labelClass}>
+                    Full Name
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    autoComplete="name"
+                    value={form.name}
+                    onChange={(event) => setField("name", event.target.value)}
+                    className={inputClass}
+                  />
+                </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="phone" className={labelClass}>
-              Phone Number
-            </label>
-            <input
-              id="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="e.g. 01712-345678"
-              value={form.phone}
-              onChange={(event) => setField("phone", event.target.value)}
-              className={inputClass}
-            />
-          </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="phone" className={labelClass}>
+                    Phone Number
+                  </label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="e.g. 01712-345678"
+                    value={form.phone}
+                    onChange={(event) => setField("phone", event.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="district" className={labelClass}>
-              District
-            </label>
-            <div className="relative">
-              <select
-                id="district"
-                value={form.district}
-                onChange={(event) => setField("district", event.target.value)}
-                className={`${inputClass} appearance-none pr-10`}
-              >
-                <option value="">Select your district</option>
-                {districtsByDivision.map((group) => (
-                  <optgroup key={group.division} label={group.division}>
-                    {group.districts.map((district) => (
-                      <option key={district} value={district}>
-                        {district}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <svg
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+                Delivery Details
+              </h2>
+              <div className="mt-3 grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="district" className={labelClass}>
+                    District
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="district"
+                      value={form.district}
+                      onChange={(event) => setField("district", event.target.value)}
+                      className={`${inputClass} appearance-none pr-10`}
+                    >
+                      <option value="">Select your district</option>
+                      {districtsByDivision.map((group) => (
+                        <optgroup key={group.division} label={group.division}>
+                          {group.districts.map((district) => (
+                            <option key={district} value={district}>
+                              {district}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    <svg
+                      className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="upazila" className={labelClass}>
+                    Upazila
+                  </label>
+                  <input
+                    id="upazila"
+                    type="text"
+                    placeholder="e.g. Savar"
+                    value={form.upazila}
+                    onChange={(event) => setField("upazila", event.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="space-y-1.5 md:col-span-2">
+                  <label htmlFor="deliveryAddress" className={labelClass}>
+                    Delivery Address
+                  </label>
+                  <textarea
+                    id="deliveryAddress"
+                    rows={2}
+                    placeholder="House / road / village for delivery"
+                    value={form.deliveryAddress}
+                    onChange={(event) =>
+                      setField("deliveryAddress", event.target.value)
+                    }
+                    className={`${inputClass} resize-none`}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="upazila" className={labelClass}>
-              Upazila
-            </label>
-            <input
-              id="upazila"
-              type="text"
-              placeholder="e.g. Savar"
-              value={form.upazila}
-              onChange={(event) => setField("upazila", event.target.value)}
-              className={inputClass}
-            />
+          <div className="mt-5 flex justify-end border-t border-zinc-100 pt-5">
+            <button
+              type="submit"
+              disabled={saving}
+              className={`${primaryButtonClass} sm:w-auto`}
+            >
+              {saving ? "Saving…" : "Save changes"}
+            </button>
           </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="deliveryAddress" className={labelClass}>
-              Delivery Address
-            </label>
-            <textarea
-              id="deliveryAddress"
-              rows={2}
-              placeholder="House / road / village for delivery"
-              value={form.deliveryAddress}
-              onChange={(event) =>
-                setField("deliveryAddress", event.target.value)
-              }
-              className={`${inputClass} resize-none`}
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className={`${primaryButtonClass} mt-2`}
-          >
-            {saving ? "Saving…" : "Save changes"}
-          </button>
         </form>
       </div>
     </main>
