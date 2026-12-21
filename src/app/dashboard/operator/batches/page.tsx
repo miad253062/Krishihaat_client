@@ -60,6 +60,12 @@ async function batchRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return body.data;
 }
 
+/** Minimal order shape needed for the Delete-eligibility check. */
+type BatchOrderStatusOnly = { status: string };
+
+/** Orders past payment count as confirmed and lock a batch against deletion. */
+const CONFIRMED_ORDER_STATUSES = ["confirmed", "dispatched", "delivered"];
+
 const FILTERS = [
   { key: "all", label: "All" },
   { key: "open", label: "Open" },
@@ -117,6 +123,11 @@ export default function OperatorBatchesPage() {
   const [pendingRow, setPendingRow] = useState<{ id: string; action: string } | null>(
     null
   );
+  // batchId → whether it has confirmed orders; Delete stays hidden until each
+  // batch has been checked (undefined = unknown = hidden).
+  const [hasConfirmedOrders, setHasConfirmedOrders] = useState<
+    Record<string, boolean>
+  >({});
 
   // Edit modal
   const [editBatch, setEditBatch] = useState<OperatorBatch | null>(null);
@@ -143,7 +154,31 @@ export default function OperatorBatchesPage() {
         const data = await batchRequest<BatchListResponse>(
           `/api/v1/batch?operatorEmail=${encodeURIComponent(email)}&limit=50`
         );
-        if (!cancelled) setBatches(data.batches);
+        const list = data.batches;
+        if (!cancelled) setBatches(list);
+
+        // Delete is only allowed while a batch has no confirmed orders, and
+        // the API exposes no per-batch order count — so check each batch.
+        const orderLists = await Promise.all(
+          list.map((batch) =>
+            batchRequest<BatchOrderStatusOnly[]>(
+              `/api/v1/order/batch/${batch._id}`
+            ).catch(() => null)
+          )
+        );
+        if (!cancelled) {
+          const next: Record<string, boolean> = {};
+          list.forEach((batch, index) => {
+            const orders = orderLists[index];
+            // A failed check counts as confirmed so Delete stays hidden.
+            next[batch._id] = orders
+              ? orders.some((order) =>
+                  CONFIRMED_ORDER_STATUSES.includes(order.status)
+                )
+              : true;
+          });
+          setHasConfirmedOrders(next);
+        }
       } catch (err) {
         if (!cancelled) {
           setLoadError(
@@ -524,15 +559,27 @@ export default function OperatorBatchesPage() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         {batch.status === "open" && (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(batch)}
+                            disabled={busy}
+                            className={actionButtonClass}
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {hasConfirmedOrders[batch._id] === false && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirm({ kind: "delete", batch })}
+                            disabled={busy}
+                            className={dangerButtonClass}
+                          >
+                            Delete
+                          </button>
+                        )}
+                        {batch.status === "open" && (
                           <>
-                            <button
-                              type="button"
-                              onClick={() => openEdit(batch)}
-                              disabled={busy}
-                              className={actionButtonClass}
-                            >
-                              Edit
-                            </button>
                             <button
                               type="button"
                               onClick={() =>
@@ -557,14 +604,6 @@ export default function OperatorBatchesPage() {
                               className={dangerButtonClass}
                             >
                               Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirm({ kind: "delete", batch })}
-                              disabled={busy}
-                              className={dangerButtonClass}
-                            >
-                              Delete
                             </button>
                           </>
                         )}

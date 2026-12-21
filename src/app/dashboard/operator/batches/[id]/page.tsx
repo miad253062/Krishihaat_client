@@ -124,12 +124,8 @@ export default function BatchOrdersPage(props: PageProps<
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrderFilterKey>("all");
 
-  // Buyer rows from the orders API, updated in place by markOrderStatus.
+  // Buyer rows from this batch's orders API (statuses follow the batch).
   const [orders, setOrders] = useState<BatchOrder[]>([]);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(
-    null
-  );
 
   // Fetch the batch header and this batch's buyer orders together.
   useEffect(() => {
@@ -194,39 +190,6 @@ export default function BatchOrdersPage(props: PageProps<
       .reduce((sum, order) => sum + order.totalAmount, 0);
     return { totalOrders: orders.length, soldKg, revenue };
   }, [orders]);
-
-  // One step at a time: confirmed → dispatched → delivered (PATCH status).
-  const markOrderStatus = async (
-    order: BatchOrder,
-    nextStatus: Extract<OrderStatus, "dispatched" | "delivered">
-  ) => {
-    if (updatingId) return;
-    setUpdatingId(order._id);
-    setRowError(null);
-
-    try {
-      await batchRequest<BatchOrder>(`/api/v1/order/${order._id}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-
-      // Flip the badge locally so the table updates without a reload.
-      setOrders((prev) =>
-        prev.map((item) =>
-          item._id === order._id ? { ...item, status: nextStatus } : item
-        )
-      );
-    } catch (err) {
-      setRowError({
-        id: order._id,
-        message:
-          err instanceof Error ? err.message : "Could not update order status.",
-      });
-    } finally {
-      setUpdatingId(null);
-    }
-  };
 
   if (loading) {
     return (
@@ -434,7 +397,7 @@ export default function BatchOrdersPage(props: PageProps<
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
-          <table className="w-full min-w-[1100px] text-left text-sm">
+          <table className="w-full min-w-[960px] text-left text-sm">
             <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Buyer Name</th>
@@ -446,7 +409,6 @@ export default function BatchOrdersPage(props: PageProps<
                 <th className="px-4 py-3 font-medium">Amount</th>
                 <th className="px-4 py-3 font-medium">Order Status</th>
                 <th className="px-4 py-3 font-medium">Payment Status</th>
-                <th className="px-4 py-3 font-medium">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -483,45 +445,6 @@ export default function BatchOrdersPage(props: PageProps<
                     >
                       {titleCase(order.paymentStatus)}
                     </span>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    {order.status === "confirmed" ? (
-                      <button
-                        type="button"
-                        disabled={updatingId !== null}
-                        onClick={() => void markOrderStatus(order, "dispatched")}
-                        aria-label={`Mark order of ${order.buyerName} as dispatched`}
-                        className="inline-flex items-center whitespace-nowrap rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {updatingId === order._id
-                          ? "Updating…"
-                          : "Mark Dispatched"}
-                      </button>
-                    ) : order.status === "dispatched" ? (
-                      <button
-                        type="button"
-                        disabled={updatingId !== null}
-                        onClick={() => void markOrderStatus(order, "delivered")}
-                        aria-label={`Mark order of ${order.buyerName} as delivered`}
-                        className="inline-flex items-center whitespace-nowrap rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {updatingId === order._id
-                          ? "Updating…"
-                          : "Mark Delivered"}
-                      </button>
-                    ) : (
-                      <span className="text-zinc-400" aria-hidden="true">
-                        —
-                      </span>
-                    )}
-                    {rowError?.id === order._id && (
-                      <p
-                        role="alert"
-                        className="mt-1.5 max-w-[13rem] text-xs font-medium text-red-600"
-                      >
-                        {rowError.message}
-                      </p>
-                    )}
                   </td>
                 </tr>
               ))}

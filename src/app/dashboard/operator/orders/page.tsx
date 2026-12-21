@@ -1,24 +1,40 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { useSession } from "@/app/lib/auth-client";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-type BatchStatus = "open" | "dispatched" | "delivered" | "cancelled";
+const PAGE_SIZE = 10;
 
-/** Batch row returned by `GET /api/v1/batch?operatorEmail=…`. */
-type OperatorBatch = {
+type OrderStatus =
+  | "pending"
+  | "confirmed"
+  | "dispatched"
+  | "delivered"
+  | "failed"
+  | "cancelled";
+
+type PaymentStatus = "unpaid" | "paid" | "refund_pending";
+
+/** Buyer order across one of the operator's harvest batches. */
+type OperatorOrder = {
   _id: string;
-  title: string;
-  cropName: string;
-  district: string;
-  totalKg: number;
-  availableKg: number;
-  status: BatchStatus;
-  operatorEmail: string;
+  batchId: string;
+  batchTitle: string;
+  buyerName: string;
+  buyerPhone: string;
+  deliveryDistrict: string;
+  deliveryAddress: string;
+  quantityKg: number;
+  totalAmount: number;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  /** Stripe checkout reference — absent on unpaid/failed orders. */
+  tranId?: string;
+  createdAt: string;
 };
 
 type ApiResponse<T> = {
@@ -41,24 +57,19 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
 
 /** Paginated list payload of `GET /api/v1/batch` (filtered server-side). */
 type BatchListResponse = {
-  batches: OperatorBatch[];
+  batches: { _id: string; operatorEmail: string }[];
 };
 
-const BATCH_FILTERS = [
-  { key: "all", label: "All" },
-  { key: "open", label: "Open" },
-  { key: "dispatched", label: "Dispatched" },
-  { key: "delivered", label: "Delivered" },
-  { key: "cancelled", label: "Cancelled" },
-] as const;
+const PAYMENT_LABEL: Record<PaymentStatus, string> = {
+  paid: "Paid",
+  unpaid: "Unpaid",
+  refund_pending: "Refund Pending",
+};
 
-type BatchFilterKey = (typeof BATCH_FILTERS)[number]["key"];
-
-const BATCH_STATUS_BADGE: Record<BatchStatus, string> = {
-  open: "bg-green-100 text-green-700",
-  dispatched: "bg-amber-100 text-amber-700",
-  delivered: "bg-sky-100 text-sky-700",
-  cancelled: "bg-red-100 text-red-700",
+const PAYMENT_BADGE: Record<PaymentStatus, string> = {
+  unpaid: "bg-zinc-100 text-zinc-600",
+  paid: "bg-green-100 text-green-700",
+  refund_pending: "bg-amber-100 text-amber-700",
 };
 
 const badgeClass = (tone: string) =>
@@ -67,34 +78,17 @@ const badgeClass = (tone: string) =>
 const statePanelClass =
   "rounded-2xl border border-zinc-200 bg-white px-6 py-16 text-center";
 
-const titleCase = (value: string) =>
-  value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ");
-
-const primaryActionClass =
-  "whitespace-nowrap rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60";
-
-const dangerActionClass =
-  "whitespace-nowrap rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60";
-
-const secondaryActionClass =
-  "whitespace-nowrap rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-green-600 hover:text-green-700";
-
 export default function OperatorOrdersPage() {
   const { data: session, isPending } = useSession();
   const email = session?.user?.email ?? null;
 
-  const [batches, setBatches] = useState<OperatorBatch[]>([]);
+  const [orders, setOrders] = useState<OperatorOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<BatchFilterKey>("all");
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(
-    null
-  );
+  const [page, setPage] = useState(1);
 
-  // The signed-in operator's own batches.
+  // This operator's batches first, then every buyer order across them.
   useEffect(() => {
     if (isPending || !email) return;
     let cancelled = false;
@@ -102,15 +96,32 @@ export default function OperatorOrdersPage() {
     const load = async () => {
       setLoading(true);
       setLoadError(null);
+      setPage(1);
       try {
-        const data = await apiRequest<BatchListResponse>(
+        const batchList = await apiRequest<BatchListResponse>(
           `/api/v1/batch?operatorEmail=${encodeURIComponent(email)}&limit=200`
         );
-        if (!cancelled) setBatches(data.batches ?? []);
+        const batches = batchList.batches ?? [];
+
+        const perBatch = await Promise.all(
+          batches.map((batch) =>
+            apiRequest<OperatorOrder[]>(`/api/v1/order/batch/${batch._id}`)
+          )
+        );
+
+        // One flat list, newest order first.
+        const merged = perBatch
+          .flat()
+          .sort(
+            (a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+
+        if (!cancelled) setOrders(merged);
       } catch (err) {
         if (!cancelled) {
           setLoadError(
-            err instanceof Error ? err.message : "Failed to load batches."
+            err instanceof Error ? err.message : "Failed to load orders."
           );
         }
       } finally {
@@ -125,66 +136,8 @@ export default function OperatorOrdersPage() {
     };
   }, [email, isPending, reloadKey]);
 
-  const visibleBatches = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return batches.filter((batch) => {
-      if (filter !== "all" && batch.status !== filter) return false;
-      if (!term) return true;
-      return (
-        batch.title.toLowerCase().includes(term) ||
-        batch.cropName.toLowerCase().includes(term) ||
-        batch.district.toLowerCase().includes(term)
-      );
-    });
-  }, [batches, search, filter]);
-
-  const stats = useMemo(
-    () => ({
-      total: batches.length,
-      open: batches.filter((batch) => batch.status === "open").length,
-      dispatched: batches.filter((batch) => batch.status === "dispatched")
-        .length,
-      delivered: batches.filter((batch) => batch.status === "delivered")
-        .length,
-    }),
-    [batches]
-  );
-
-  // open → dispatched / cancelled, dispatched → delivered (server-enforced).
-  const updateBatchStatus = async (
-    batch: OperatorBatch,
-    nextStatus: BatchStatus
-  ) => {
-    if (updatingId) return;
-    setUpdatingId(batch._id);
-    setRowError(null);
-
-    try {
-      const updated = await apiRequest<OperatorBatch>(
-        `/api/v1/batch/${batch._id}/status`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: nextStatus }),
-        }
-      );
-
-      // Apply the server's batch so the badge changes without a reload.
-      setBatches((prev) =>
-        prev.map((item) =>
-          item._id === batch._id ? { ...item, ...updated } : item
-        )
-      );
-    } catch (err) {
-      setRowError({
-        id: batch._id,
-        message:
-          err instanceof Error ? err.message : "Could not update batch status.",
-      });
-    } finally {
-      setUpdatingId(null);
-    }
-  };
+  const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE));
+  const pageOrders = orders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -202,16 +155,16 @@ export default function OperatorOrdersPage() {
       {isPending || (!!email && loading) ? (
         <div className={statePanelClass}>
           <p className="animate-pulse text-sm text-zinc-500">
-            Loading your batches…
+            Loading your orders…
           </p>
         </div>
       ) : !email ? (
         <div className={statePanelClass}>
           <h2 className="text-base font-semibold text-zinc-900">
-            Please sign in to view your batches.
+            Please sign in to view your orders.
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            Your harvest batches are tied to your KrishiHaat account.
+            Your batch orders are tied to your KrishiHaat account.
           </p>
           <Link
             href="/login"
@@ -233,225 +186,97 @@ export default function OperatorOrdersPage() {
             Retry
           </button>
         </div>
-      ) : batches.length === 0 ? (
+      ) : orders.length === 0 ? (
         <div className={statePanelClass}>
           <h2 className="text-base font-semibold text-zinc-900">
-            You haven&apos;t created any batches yet.
+            No orders yet
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            Publish your first harvest so buyers can start pre-ordering.
+            As soon as buyers pre-order from your harvest batches, their orders
+            will show up here.
           </p>
           <Link
-            href="/dashboard/operator/add-batch"
+            href="/dashboard/operator/batches"
             className="mt-4 inline-flex items-center justify-center rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
           >
-            Add Your First Batch
+            Go to My Batches
           </Link>
         </div>
       ) : (
         <>
-          {/* Summary stat cards */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                Total Batches
-              </p>
-              <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {stats.total}
-              </p>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                Open
-              </p>
-              <p className="mt-1 text-2xl font-bold text-green-600">
-                {stats.open}
-              </p>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                Dispatched
-              </p>
-              <p className="mt-1 text-2xl font-bold text-amber-600">
-                {stats.dispatched}
-              </p>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                Delivered
-              </p>
-              <p className="mt-1 text-2xl font-bold text-sky-600">
-                {stats.delivered}
-              </p>
-            </div>
-          </div>
-
-          {/* Search + status filter */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:max-w-xs">
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by title, crop, or district…"
-                aria-label="Search batches"
-                className="w-full rounded-lg border border-zinc-300 bg-white py-2.5 pl-3.5 pr-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-600/20"
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {BATCH_FILTERS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={filter === item.key}
-                  onClick={() => setFilter(item.key)}
-                  className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-                    filter === item.key
-                      ? "bg-green-600 text-white"
-                      : "border border-zinc-200 bg-white text-zinc-600 hover:border-green-600 hover:text-green-700"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Batches table */}
-          {visibleBatches.length === 0 ? (
-            <div className={statePanelClass}>
-              <h2 className="text-base font-semibold text-zinc-900">
-                No batches found
-              </h2>
-              <p className="mt-1 text-sm text-zinc-500">
-                No batches match your search or selected status.
-              </p>
-              {search || filter !== "all" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearch("");
-                    setFilter("all");
-                  }}
-                  className="mt-4 rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition-colors hover:border-green-600 hover:text-green-700"
-                >
-                  Clear filters
-                </button>
-              ) : null}
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
-              <table className="w-full min-w-[960px] text-left text-sm">
-                <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Batch Title &amp; Crop</th>
-                    <th className="px-4 py-3 font-medium">District</th>
-                    <th className="px-4 py-3 font-medium">Quantity</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium">Batch Actions</th>
+          {/* Orders table — page X of the full, newest-first list */}
+          <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Buyer Name</th>
+                  <th className="px-4 py-3 font-medium">Buyer Address</th>
+                  <th className="px-4 py-3 font-medium">Total Ordered Kg</th>
+                  <th className="px-4 py-3 font-medium">Transaction ID</th>
+                  <th className="px-4 py-3 font-medium">Payment Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {pageOrders.map((order) => (
+                  <tr key={order._id}>
+                    <td className="px-4 py-3 font-medium text-zinc-900">
+                      {order.buyerName}
+                    </td>
+                    <td className="px-4 py-3 text-zinc-700">
+                      <span className="block font-medium text-zinc-800">
+                        {order.deliveryDistrict}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-zinc-500">
+                        {order.deliveryAddress}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-zinc-700">
+                      {order.quantityKg} kg
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-zinc-700">
+                      {order.tranId || "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={badgeClass(PAYMENT_BADGE[order.paymentStatus])}
+                      >
+                        {PAYMENT_LABEL[order.paymentStatus]}
+                      </span>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {visibleBatches.map((batch) => (
-                    <tr key={batch._id}>
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/dashboard/operator/batches/${batch._id}`}
-                          className="font-medium text-zinc-900 transition-colors hover:text-green-700"
-                        >
-                          {batch.title}
-                        </Link>
-                        <p className="mt-0.5 text-xs text-zinc-500">
-                          {batch.cropName}
-                        </p>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-zinc-700">
-                        {batch.district}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-zinc-700">
-                        {batch.availableKg} / {batch.totalKg} kg
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={badgeClass(BATCH_STATUS_BADGE[batch.status])}
-                        >
-                          {titleCase(batch.status)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 align-top">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/dashboard/operator/batches/${batch._id}`}
-                            className={`${secondaryActionClass} inline-flex items-center`}
-                          >
-                            View Orders
-                          </Link>
-                          {batch.status === "open" ? (
-                            <>
-                              <button
-                                type="button"
-                                disabled={updatingId !== null}
-                                aria-label={`Dispatch batch ${batch.title}`}
-                                onClick={() =>
-                                  void updateBatchStatus(batch, "dispatched")
-                                }
-                                className={primaryActionClass}
-                              >
-                                {updatingId === batch._id
-                                  ? "Updating…"
-                                  : "Dispatch Batch"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={updatingId !== null}
-                                aria-label={`Cancel batch ${batch.title}`}
-                                onClick={() =>
-                                  void updateBatchStatus(batch, "cancelled")
-                                }
-                                className={dangerActionClass}
-                              >
-                                {updatingId === batch._id
-                                  ? "Updating…"
-                                  : "Cancel Batch"}
-                              </button>
-                            </>
-                          ) : batch.status === "dispatched" ? (
-                            <button
-                              type="button"
-                              disabled={updatingId !== null}
-                              aria-label={`Mark batch ${batch.title} as delivered`}
-                              onClick={() =>
-                                void updateBatchStatus(batch, "delivered")
-                              }
-                              className={primaryActionClass}
-                            >
-                              {updatingId === batch._id
-                                ? "Updating…"
-                                : "Mark Delivered"}
-                            </button>
-                          ) : (
-                            <span
-                              className="text-zinc-400"
-                              aria-label="No batch actions"
-                            >
-                              —
-                            </span>
-                          )}
-                        </div>
-                        {rowError?.id === batch._id && (
-                          <p
-                            role="alert"
-                            className="mt-1.5 max-w-[16rem] text-xs font-medium text-red-600"
-                          >
-                            {rowError.message}
-                          </p>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          {orders.length > PAGE_SIZE && (
+            <nav
+              aria-label="Orders pagination"
+              className="flex flex-col items-center justify-between gap-3 sm:flex-row"
+            >
+              <p className="text-sm text-zinc-500">
+                Page {page} of {totalPages} ({orders.length} total orders)
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPage((current) => current - 1)}
+                  disabled={page === 1}
+                  className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition-colors hover:border-green-600 hover:text-green-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-zinc-200 disabled:hover:text-zinc-600"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPage((current) => current + 1)}
+                  disabled={page === totalPages}
+                  className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition-colors hover:border-green-600 hover:text-green-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-zinc-200 disabled:hover:text-zinc-600"
+                >
+                  Next
+                </button>
+              </div>
+            </nav>
           )}
         </>
       )}
