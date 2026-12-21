@@ -33,7 +33,7 @@ type BatchSummary = {
   operatorEmail: string;
 };
 
-/** Buyer order row for one batch (orders API not built yet). */
+/** Buyer order row returned by `GET /api/v1/order/batch/:id`. */
 type BatchOrder = {
   _id: string;
   buyerName: string;
@@ -63,65 +63,6 @@ async function batchRequest<T>(path: string, init?: RequestInit): Promise<T> {
 
   return body.data;
 }
-
-// TODO: replace with GET /api/v1/order/batch/:id
-const MOCK_ORDERS: BatchOrder[] = [
-  {
-    _id: "69c0ffee00000000000000b1",
-    buyerName: "Rahim Uddin",
-    buyerPhone: "01712-345678",
-    deliveryDistrict: "Dhaka",
-    deliveryAddress: "House 12, Road 5, Dhanmondi",
-    quantityKg: 25,
-    totalAmount: 3000,
-    status: "confirmed",
-    paymentStatus: "paid",
-  },
-  {
-    _id: "69c0ffee00000000000000b2",
-    buyerName: "Fatema Akter",
-    buyerPhone: "01819-223344",
-    deliveryDistrict: "Chattogram",
-    deliveryAddress: "Plot 7, Agrabad C/A",
-    quantityKg: 15,
-    totalAmount: 1800,
-    status: "dispatched",
-    paymentStatus: "paid",
-  },
-  {
-    _id: "69c0ffee00000000000000b3",
-    buyerName: "Karim Hossain",
-    buyerPhone: "01911-556677",
-    deliveryDistrict: "Rajshahi",
-    deliveryAddress: "Band Road, Shaheb Bazar",
-    quantityKg: 40,
-    totalAmount: 4800,
-    status: "delivered",
-    paymentStatus: "paid",
-  },
-  {
-    _id: "69c0ffee00000000000000b4",
-    buyerName: "Nusrat Jahan",
-    buyerPhone: "01622-889900",
-    deliveryDistrict: "Sylhet",
-    deliveryAddress: "Zindabazar Main Road",
-    quantityKg: 10,
-    totalAmount: 1200,
-    status: "cancelled",
-    paymentStatus: "refund_pending",
-  },
-  {
-    _id: "69c0ffee00000000000000b5",
-    buyerName: "Mehedi Hasan",
-    buyerPhone: "01533-112233",
-    deliveryDistrict: "Khulna",
-    deliveryAddress: "Khalishpur 3rd Lane",
-    quantityKg: 20,
-    totalAmount: 2400,
-    status: "pending",
-    paymentStatus: "unpaid",
-  },
-];
 
 const ORDER_FILTERS = [
   { key: "all", label: "All" },
@@ -183,7 +124,14 @@ export default function BatchOrdersPage(props: PageProps<
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrderFilterKey>("all");
 
-  // Fetch the batch header from the live batches API.
+  // Buyer rows from the orders API, updated in place by markOrderStatus.
+  const [orders, setOrders] = useState<BatchOrder[]>([]);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(
+    null
+  );
+
+  // Fetch the batch header and this batch's buyer orders together.
   useEffect(() => {
     let cancelled = false;
 
@@ -191,8 +139,14 @@ export default function BatchOrdersPage(props: PageProps<
       setLoading(true);
       setError(null);
       try {
-        const data = await batchRequest<BatchSummary>(`/api/v1/batch/${id}`);
-        if (!cancelled) setBatch(data);
+        const [batchData, orderData] = await Promise.all([
+          batchRequest<BatchSummary>(`/api/v1/batch/${id}`),
+          batchRequest<BatchOrder[]>(`/api/v1/order/batch/${id}`),
+        ]);
+        if (!cancelled) {
+          setBatch(batchData);
+          setOrders(Array.isArray(orderData) ? orderData : []);
+        }
       } catch (err) {
         if (!cancelled) {
           const message =
@@ -220,7 +174,7 @@ export default function BatchOrdersPage(props: PageProps<
 
   const visibleOrders = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return MOCK_ORDERS.filter((order) => {
+    return orders.filter((order) => {
       if (filter !== "all" && order.status !== filter) return false;
       if (!term) return true;
       return (
@@ -229,17 +183,50 @@ export default function BatchOrdersPage(props: PageProps<
         order.deliveryDistrict.toLowerCase().includes(term)
       );
     });
-  }, [search, filter]);
+  }, [orders, search, filter]);
 
   const stats = useMemo(() => {
-    const soldKg = MOCK_ORDERS.filter((order) =>
+    const soldKg = orders.filter((order) =>
       ["confirmed", "dispatched", "delivered"].includes(order.status)
     ).reduce((sum, order) => sum + order.quantityKg, 0);
-    const revenue = MOCK_ORDERS.filter(
-      (order) => order.paymentStatus === "paid"
-    ).reduce((sum, order) => sum + order.totalAmount, 0);
-    return { totalOrders: MOCK_ORDERS.length, soldKg, revenue };
-  }, []);
+    const revenue = orders
+      .filter((order) => order.paymentStatus === "paid")
+      .reduce((sum, order) => sum + order.totalAmount, 0);
+    return { totalOrders: orders.length, soldKg, revenue };
+  }, [orders]);
+
+  // One step at a time: confirmed → dispatched → delivered (PATCH status).
+  const markOrderStatus = async (
+    order: BatchOrder,
+    nextStatus: Extract<OrderStatus, "dispatched" | "delivered">
+  ) => {
+    if (updatingId) return;
+    setUpdatingId(order._id);
+    setRowError(null);
+
+    try {
+      await batchRequest<BatchOrder>(`/api/v1/order/${order._id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+
+      // Flip the badge locally so the table updates without a reload.
+      setOrders((prev) =>
+        prev.map((item) =>
+          item._id === order._id ? { ...item, status: nextStatus } : item
+        )
+      );
+    } catch (err) {
+      setRowError({
+        id: order._id,
+        message:
+          err instanceof Error ? err.message : "Could not update order status.",
+      });
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -447,7 +434,7 @@ export default function BatchOrdersPage(props: PageProps<
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
-          <table className="w-full min-w-[900px] text-left text-sm">
+          <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Buyer Name</th>
@@ -459,6 +446,7 @@ export default function BatchOrdersPage(props: PageProps<
                 <th className="px-4 py-3 font-medium">Amount</th>
                 <th className="px-4 py-3 font-medium">Order Status</th>
                 <th className="px-4 py-3 font-medium">Payment Status</th>
+                <th className="px-4 py-3 font-medium">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -495,6 +483,45 @@ export default function BatchOrdersPage(props: PageProps<
                     >
                       {titleCase(order.paymentStatus)}
                     </span>
+                  </td>
+                  <td className="px-4 py-3 align-top">
+                    {order.status === "confirmed" ? (
+                      <button
+                        type="button"
+                        disabled={updatingId !== null}
+                        onClick={() => void markOrderStatus(order, "dispatched")}
+                        aria-label={`Mark order of ${order.buyerName} as dispatched`}
+                        className="inline-flex items-center whitespace-nowrap rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {updatingId === order._id
+                          ? "Updating…"
+                          : "Mark Dispatched"}
+                      </button>
+                    ) : order.status === "dispatched" ? (
+                      <button
+                        type="button"
+                        disabled={updatingId !== null}
+                        onClick={() => void markOrderStatus(order, "delivered")}
+                        aria-label={`Mark order of ${order.buyerName} as delivered`}
+                        className="inline-flex items-center whitespace-nowrap rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {updatingId === order._id
+                          ? "Updating…"
+                          : "Mark Delivered"}
+                      </button>
+                    ) : (
+                      <span className="text-zinc-400" aria-hidden="true">
+                        —
+                      </span>
+                    )}
+                    {rowError?.id === order._id && (
+                      <p
+                        role="alert"
+                        className="mt-1.5 max-w-[13rem] text-xs font-medium text-red-600"
+                      >
+                        {rowError.message}
+                      </p>
+                    )}
                   </td>
                 </tr>
               ))}
