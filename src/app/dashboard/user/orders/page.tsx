@@ -1,5 +1,5 @@
 "use client";
-
+import { authenticatedFetch } from "@/app/lib/api-client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -42,7 +42,7 @@ type ApiResponse<T> = {
 };
 
 async function orderRequest<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`);
+  const response = await authenticatedFetch(path);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !body?.success) {
