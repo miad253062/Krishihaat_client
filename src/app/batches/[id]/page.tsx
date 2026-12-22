@@ -1,14 +1,33 @@
 "use client";
 
-import { use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin, Package, Sprout, User } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { useSession } from "@/app/lib/auth-client";
 import { districtsByDivision } from "@/app/lib/districts";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+type ApiResponse<T> = {
+  success: boolean;
+  message: string;
+  data: T;
+};
+
+/** Calls the backend API and resolves with `data`, or throws the server message. */
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
+
+  if (!response.ok || !body?.success) {
+    throw new Error(body?.message || `Request failed (${response.status}).`);
+  }
+
+  return body.data;
+}
 
 type BatchStatus = "open" | "dispatched" | "delivered" | "cancelled";
 
@@ -55,6 +74,7 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   );
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [submittingNotice, setSubmittingNotice] = useState(false);
 
   // Which user the buyer fields were already prefilled for (so a re-render or
   // session refresh never clobbers edits the buyer already made).
@@ -327,6 +347,48 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
         err instanceof Error ? err.message : "Could not start checkout."
       );
       setPlacing(false);
+    }
+  };
+
+  // Shares a feedback/complaint notice about this batch with the backend;
+  // the batch details are copied onto the notice server-side.
+  const handleSubmitNotice = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submittingNotice) return;
+
+    if (!message.trim()) {
+      toast.error("Please write your notice before submitting.");
+      return;
+    }
+    const user = session?.user;
+    if (!user) {
+      toast.error("Please log in to submit a notice.");
+      return;
+    }
+
+    setSubmittingNotice(true);
+    try {
+      await apiRequest("/api/v1/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          batchId: batch._id,
+          type: noticeType.toLowerCase(),
+          message: message.trim(),
+          userId: user.id,
+          userName: user.name ?? "",
+          userEmail: user.email ?? "",
+        }),
+      });
+      setSubmitted(true);
+      setMessage("");
+      toast.success("Your notice has been submitted. Thank you!");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to submit your notice."
+      );
+    } finally {
+      setSubmittingNotice(false);
     }
   };
 
@@ -631,9 +693,47 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
             className="mt-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!message.trim()) return;
-              setSubmitted(true);
-              setMessage("");
+              const submit = async () => {
+                if (submittingNotice) return;
+                if (!message.trim()) {
+                  toast.error("Please write your notice before submitting.");
+                  return;
+                }
+                const user = session?.user;
+                if (!user) {
+                  toast.error("Please log in to submit a notice.");
+                  return;
+                }
+
+                setSubmittingNotice(true);
+                try {
+                  await apiRequest("/api/v1/feedback", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      batchId: batch._id,
+                      type: noticeType.toLowerCase(),
+                      message: message.trim(),
+                      userId: user.id,
+                      userName: user.name ?? "",
+                      userEmail: user.email ?? "",
+                    }),
+                  });
+                  setSubmitted(true);
+                  setMessage("");
+                  toast.success("Your notice has been submitted. Thank you!");
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error
+                      ? err.message
+                      : "Failed to submit your notice."
+                  );
+                } finally {
+                  setSubmittingNotice(false);
+                }
+              };
+
+              void submit();
             }}
           >
             <div className="flex gap-2">
