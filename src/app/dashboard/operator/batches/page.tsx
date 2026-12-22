@@ -11,7 +11,6 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 type BatchStatus = "open" | "dispatched" | "delivered" | "cancelled";
 
-/** Batch shape returned by `GET /api/v1/batch`. */
 type OperatorBatch = {
   _id: string;
   title: string;
@@ -40,7 +39,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Paginated list payload of `GET /api/v1/batch`. */
 type BatchListResponse = {
   batches: OperatorBatch[];
   total: number;
@@ -48,7 +46,6 @@ type BatchListResponse = {
   totalPages: number;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function batchRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -60,10 +57,8 @@ async function batchRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return body.data;
 }
 
-/** Minimal order shape needed for the Delete-eligibility check. */
 type BatchOrderStatusOnly = { status: string };
 
-/** Orders past payment count as confirmed and lock a batch against deletion. */
 const CONFIRMED_ORDER_STATUSES = ["confirmed", "dispatched", "delivered"];
 
 const FILTERS = [
@@ -123,26 +118,21 @@ export default function OperatorBatchesPage() {
   const [pendingRow, setPendingRow] = useState<{ id: string; action: string } | null>(
     null
   );
-  // batchId → whether it has confirmed orders; Delete stays hidden until each
-  // batch has been checked (undefined = unknown = hidden).
   const [hasConfirmedOrders, setHasConfirmedOrders] = useState<
     Record<string, boolean>
   >({});
 
-  // Edit modal
   const [editBatch, setEditBatch] = useState<OperatorBatch | null>(null);
   const [editForm, setEditForm] = useState<EditForm | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
 
-  // Confirmation modal (cancel / delete)
   const [confirm, setConfirm] = useState<{
     kind: "cancel" | "delete";
     batch: OperatorBatch;
   } | null>(null);
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
 
-  // Fetch the signed-in operator's batches.
   useEffect(() => {
     if (isPending || !email) return;
     let cancelled = false;
@@ -157,8 +147,6 @@ export default function OperatorBatchesPage() {
         const list = data.batches;
         if (!cancelled) setBatches(list);
 
-        // Delete is only allowed while a batch has no confirmed orders, and
-        // the API exposes no per-batch order count — so check each batch.
         const orderLists = await Promise.all(
           list.map((batch) =>
             batchRequest<BatchOrderStatusOnly[]>(
@@ -170,7 +158,6 @@ export default function OperatorBatchesPage() {
           const next: Record<string, boolean> = {};
           list.forEach((batch, index) => {
             const orders = orderLists[index];
-            // A failed check counts as confirmed so Delete stays hidden.
             next[batch._id] = orders
               ? orders.some((order) =>
                   CONFIRMED_ORDER_STATUSES.includes(order.status)
@@ -197,7 +184,6 @@ export default function OperatorBatchesPage() {
     };
   }, [email, isPending, reloadKey]);
 
-  // Escape closes any open modal.
   useEffect(() => {
     if (!editBatch && !confirm) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -223,8 +209,6 @@ export default function OperatorBatchesPage() {
   const filtered =
     filter === "all" ? batches : batches.filter((b) => b.status === filter);
 
-  // Identifies the operator for the API's blocked-account guard (same
-  // X-User-* headers the Manage Users page sends).
   const patchHeaders = () => ({
     "Content-Type": "application/json",
     ...(session?.user
@@ -378,7 +362,6 @@ export default function OperatorBatchesPage() {
     { label: "Delivered", value: stats.delivered, tone: "text-sky-700" },
   ];
 
-  // Signed out after the session resolved — the layout normally prevents this.
   if (!isPending && !email) {
     return (
       <div className="space-y-6">
@@ -420,7 +403,6 @@ export default function OperatorBatchesPage() {
         </Link>
       </header>
 
-      {/* Quick summary */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {statCards.map((stat) => (
           <div
@@ -437,7 +419,6 @@ export default function OperatorBatchesPage() {
         ))}
       </div>
 
-      {/* Status filter pills */}
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((item) => (
           <button
@@ -456,7 +437,6 @@ export default function OperatorBatchesPage() {
         ))}
       </div>
 
-      {/* Batches table / states */}
       {loading ? (
         <div className={statePanelClass}>
           <p className="animate-pulse text-sm text-zinc-500">
@@ -650,7 +630,6 @@ export default function OperatorBatchesPage() {
         </div>
       )}
 
-      {/* Edit modal */}
       {editBatch && editForm && (
         <div
           className={backdropClass}
@@ -832,7 +811,6 @@ export default function OperatorBatchesPage() {
         </div>
       )}
 
-      {/* Confirmation modal (cancel / delete) */}
       {confirm && (
         <div
           className={backdropClass}

@@ -5,10 +5,8 @@ import { motion } from "framer-motion";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-/** How many of the latest notices the board shows. */
 const NOTICE_COUNT = 10;
 
-/** One notice returned by `GET /api/v1/feedback?limit=10`. */
 export interface FeedbackNoticeItem {
   _id: string;
   type: "feedback" | "complaint";
@@ -25,7 +23,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -63,7 +60,6 @@ export default function FeedbackNoticeBoard() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // The latest buyer notices, straight from the feedback collection.
   useEffect(() => {
     let cancelled = false;
 

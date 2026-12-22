@@ -7,7 +7,6 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-/** Order shape returned inside `GET /api/v1/payment/verify` data. */
 type VerifiedOrder = {
   tranId: string;
   batchTitle: string;
@@ -42,7 +41,6 @@ function SuccessContent() {
   const [rawView, setView] = useState<View>("loading");
   const [order, setOrder] = useState<VerifiedOrder | null>(null);
 
-  // Missing params render the error view without touching state in the effect.
   const view: View = missingParams ? "error" : rawView;
 
   useEffect(() => {

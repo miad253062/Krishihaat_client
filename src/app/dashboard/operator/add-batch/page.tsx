@@ -20,7 +20,6 @@ import {
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-/** Only the fields the Crop dropdown needs from `GET /api/v1/crop`. */
 type CropOption = {
   _id: string;
   name: string;
@@ -63,7 +62,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -92,7 +90,6 @@ export default function AddBatchPage() {
   const uploadIdRef = useRef(0);
   const farmPrefilledRef = useRef(false);
 
-  // Load the active master crops for the dropdown.
   useEffect(() => {
     let cancelled = false;
 
@@ -120,7 +117,6 @@ export default function AddBatchPage() {
     };
   }, []);
 
-  // Pre-fill Farm Name from the session once it loads (still editable).
   useEffect(() => {
     const sessionFarmName = user?.farmName;
     if (farmPrefilledRef.current || !sessionFarmName) return;

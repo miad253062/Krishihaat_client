@@ -17,7 +17,6 @@ type OrderStatus =
 
 type PaymentStatus = "unpaid" | "paid" | "refund_pending";
 
-/** Buyer pre-order returned by `GET /api/v1/order/my`. */
 type MyOrder = {
   _id: string;
   tranId: string;
@@ -42,7 +41,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function orderRequest<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -111,7 +109,6 @@ export default function MyOrdersPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrderFilterKey>("all");
 
-  // Fetch the signed-in buyer's pre-orders.
   useEffect(() => {
     if (isPending || !email) return;
     let cancelled = false;
@@ -268,7 +265,6 @@ export default function MyOrdersPage() {
         </div>
       ) : (
         <>
-          {/* Summary stat cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {statCards.map((stat) => (
               <div
@@ -288,7 +284,6 @@ export default function MyOrdersPage() {
             ))}
           </div>
 
-          {/* Search + status filter */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative w-full sm:max-w-xs">
               <input
@@ -319,7 +314,6 @@ export default function MyOrdersPage() {
             </div>
           </div>
 
-          {/* Orders table */}
           {visibleOrders.length === 0 ? (
             <div className={statePanelClass}>
               <h2 className="text-base font-semibold text-zinc-900">

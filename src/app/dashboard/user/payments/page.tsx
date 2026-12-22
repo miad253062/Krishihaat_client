@@ -7,15 +7,12 @@ import { useSession } from "@/app/lib/auth-client";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-/** Payment row returned by `GET /api/v1/payment/my?email=…`. */
 type PaymentRecord = {
   _id?: string;
   cropName: string;
   batchId: string;
   amount: number;
   tranId: string;
-  /** `cardType` isn't stored by the backend yet — typed optional so a future
-   *  field shows up automatically, with `paymentMethod` as the live fallback. */
   cardType?: string;
   paymentMethod?: string;
   status: string;
@@ -28,7 +25,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -52,7 +48,6 @@ const badgeClass = (tone: string) =>
 const statePanelClass =
   "rounded-2xl border border-zinc-200 bg-white px-6 py-16 text-center";
 
-/** "21 Dec 2026" */
 const formatDate = (value: string) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
@@ -75,7 +70,6 @@ export default function PaymentHistoryPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // This buyer's payment history, newest first (server already sorts).
   useEffect(() => {
     if (isPending || !email) return;
     let cancelled = false;
@@ -117,8 +111,6 @@ export default function PaymentHistoryPage() {
         </p>
       </header>
 
-      {/* `loading` only applies once there is an email to fetch for — signed-out
-          visitors fall through to the sign-in panel below. */}
       {isPending || (!!email && loading) ? (
         <div className={statePanelClass}>
           <p className="animate-pulse text-sm text-zinc-500">

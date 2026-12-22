@@ -67,8 +67,6 @@ export const auth = betterAuth({
         required: false,
         input: false,
       },
-      // Written by the admin's Block action (PATCH /api/v1/user/:id), never
-      // through better-auth itself — read by the dashboard's blocked guard.
       isBlocked: {
         type: "boolean",
         defaultValue: false,

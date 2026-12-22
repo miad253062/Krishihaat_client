@@ -20,8 +20,6 @@ function CancelContent() {
   const searchParams = useSearchParams();
   const tranId = searchParams.get("tranId");
 
-  // Record the abandoned checkout server-side (idempotent — a second visit
-  // just finds the order already marked as failed).
   useEffect(() => {
     if (!tranId) return;
 

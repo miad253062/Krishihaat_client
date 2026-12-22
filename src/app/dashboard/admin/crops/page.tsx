@@ -30,7 +30,6 @@ const UNITS = ["kg", "litre", "piece", "dozen", "bunch", "bundle"] as const;
 type CropCategory = (typeof CATEGORIES)[number];
 type CropUnit = (typeof UNITS)[number];
 
-/** Mirrors the MongoDB `crops` schema (CropDocument) as serialized by the API. */
 type CropDocument = {
   _id: string;
   name: string;
@@ -77,7 +76,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the Manage Crops API and resolves with `data`, or throws the server message. */
 async function cropRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -261,7 +259,6 @@ export default function ManageCropsPage() {
       </header>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Add crop form */}
         <form
           onSubmit={handleSubmit}
           noValidate
@@ -439,7 +436,6 @@ export default function ManageCropsPage() {
           </div>
         </form>
 
-        {/* Existing crops — min-w-0 lets the panel shrink so the table scrolls inside it */}
         <section className={`${panelClass} min-w-0 xl:col-span-7`}>
           <h2 className="text-base font-semibold text-zinc-900">
             Existing Crops{" "}

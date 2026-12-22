@@ -14,7 +14,6 @@ type OrderStatus =
 
 type PaymentStatus = "unpaid" | "paid" | "refund_pending";
 
-/** Platform-wide buyer pre-order from `GET /api/v1/order`. */
 type PlatformOrder = {
   _id: string;
   tranId: string;
@@ -28,12 +27,10 @@ type PlatformOrder = {
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   createdAt: string;
-  /** Joined in from `GET /api/v1/batch` — orders don't carry these fields. */
   farmName: string;
   operatorName: string;
 };
 
-/** Batch row used only to join farm/operator names onto each order. */
 type BatchSummary = {
   _id: string;
   farmName: string;
@@ -50,7 +47,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -116,7 +112,6 @@ export default function AllOrdersPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrderFilterKey>("all");
 
-  // Every order on the platform, plus batches for the farm/operator column.
   useEffect(() => {
     let cancelled = false;
 
@@ -134,7 +129,6 @@ export default function AllOrdersPage() {
         const batches = batchList.batches ?? [];
         const batchById = new Map(batches.map((batch) => [batch._id, batch]));
 
-        // Orders are newest-first from the API; join farm/operator per batch.
         setOrders(
           (Array.isArray(orderRows) ? orderRows : []).map((order) => {
             const batch = batchById.get(order.batchId);
@@ -222,7 +216,6 @@ export default function AllOrdersPage() {
 
   const hasActiveFilters = filter !== "all" || search.trim() !== "";
 
-  // Loading / error gate — signed-in admins only ever see one of these first.
   if (loading) {
     return (
       <div className="space-y-6">
@@ -281,7 +274,6 @@ export default function AllOrdersPage() {
         </p>
       </header>
 
-      {/* Summary stat cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {statCards.map((stat) => (
           <div
@@ -299,7 +291,6 @@ export default function AllOrdersPage() {
         ))}
       </div>
 
-      {/* Search + status filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative w-full sm:max-w-xs">
           <input
@@ -330,7 +321,6 @@ export default function AllOrdersPage() {
         </div>
       </div>
 
-      {/* Orders table */}
       {orders.length === 0 ? (
         <div className={statePanelClass}>
           <h2 className="text-base font-semibold text-zinc-900">

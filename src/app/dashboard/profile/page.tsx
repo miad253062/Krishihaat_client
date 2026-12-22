@@ -25,14 +25,12 @@ import type { ProfileForm, ProfileUser } from "@/types";
 
 const MOCK_PHONE = "01712-345678";
 
-/** Badge tone per role shown in the profile header. */
 const ROLE_BADGE: Record<string, string> = {
   user: "bg-zinc-100 text-zinc-700",
   operator: "bg-green-100 text-green-700",
   admin: "bg-sky-100 text-sky-700",
 };
 
-/** `ProfileUser` in @/types doesn't declare these better-auth fields yet. */
 type SessionProfileUser = ProfileUser & {
   role?: string | null;
   phone?: string | null;
@@ -205,7 +203,6 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
   return (
     <main className="flex flex-1 items-start justify-center bg-zinc-50 px-4 py-10 sm:py-14">
       <div className="w-full max-w-4xl space-y-6">
-        {/* Header card: identity on the left, photo controls on the right */}
         <section className="rounded-xl border border-zinc-200 bg-white p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex min-w-0 items-center gap-4">
@@ -284,7 +281,6 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
           </div>
         </section>
 
-        {/* Form card: two structured columns of related fields */}
         <form
           onSubmit={handleSubmit}
           noValidate

@@ -19,7 +19,6 @@ const CATEGORIES = [
   "Spice",
 ];
 
-/** Label → `sort` query value (`null` = API default, newest first). */
 const SORTS: { label: string; value: string | null }[] = [
   { label: "Newest First", value: null },
   { label: "Price: Low to High", value: "price-asc" },
@@ -34,7 +33,6 @@ const DISTRICTS = [
 
 type ListedBatch = HarvestBatch & { category: string };
 
-/** Raw batch shape returned by `GET /api/v1/batch`. */
 type ApiBatch = {
   _id: string;
   title: string;
@@ -76,7 +74,6 @@ const toListedBatch = (batch: ApiBatch): ListedBatch => ({
   pricePerKg: batch.pricePerKg,
   availableKg: batch.availableKg,
   farmName: batch.farmName,
-  // This page only ever requests `status=open`.
   status: batch.status === "dispatched" || batch.status === "delivered"
     ? batch.status
     : "open",
@@ -86,7 +83,6 @@ function BatchExplorer() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // URL search params are the source of truth for every filter.
   const search = searchParams.get("search") ?? "";
   const category = categoryFrom(searchParams.get("category"));
   const district = districtFrom(searchParams.get("district"));
@@ -102,8 +98,6 @@ function BatchExplorer() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Keep a ref so the debounced search push can't clobber filters that
-  // changed after the timeout was scheduled.
   const paramsRef = useRef(searchParams);
   useEffect(() => {
     paramsRef.current = searchParams;
@@ -118,20 +112,16 @@ function BatchExplorer() {
       if (value === null || value === "") params.delete(key);
       else params.set(key, value);
     }
-    // Any filter change sends the user back to page 1.
     if (resetPage && !("page" in patch)) params.delete("page");
     const qs = params.toString();
     router.push(qs ? `/batches?${qs}` : "/batches");
   };
 
-  // Follow back/forward navigation (and our own pushes) in the search box,
-  // otherwise the debounce below would push stale text back to the URL.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSearchInput(search);
   }, [search]);
 
-  // Debounce the search box before pushing it to the URL.
   useEffect(() => {
     if (searchInput === search) return;
     const timer = setTimeout(() => {
@@ -141,7 +131,6 @@ function BatchExplorer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput, search]);
 
-  // Fetch whenever any synced param changes.
   useEffect(() => {
     let cancelled = false;
 

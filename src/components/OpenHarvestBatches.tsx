@@ -7,7 +7,6 @@ import BatchCard, { type HarvestBatch } from "./BatchCard";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-/** Raw batch shape returned by `GET /api/v1/batch`. */
 type ApiBatch = {
   _id: string;
   title: string;
@@ -31,7 +30,6 @@ const toCardBatch = (batch: ApiBatch): HarvestBatch => ({
   pricePerKg: batch.pricePerKg,
   availableKg: batch.availableKg,
   farmName: batch.farmName,
-  // This section only ever requests `status=open`.
   status: batch.status === "dispatched" || batch.status === "delivered"
     ? batch.status
     : "open",
@@ -42,7 +40,6 @@ export default function OpenHarvestBatches() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // 6 latest open batches; sold-out ones are dropped below.
   useEffect(() => {
     let cancelled = false;
 

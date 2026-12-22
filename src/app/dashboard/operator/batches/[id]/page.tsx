@@ -21,7 +21,6 @@ type OrderStatus =
 
 type PaymentStatus = "unpaid" | "paid" | "refund_pending";
 
-/** Batch shape returned by `GET /api/v1/batch/:id`. */
 type BatchSummary = {
   _id: string;
   title: string;
@@ -33,7 +32,6 @@ type BatchSummary = {
   operatorEmail: string;
 };
 
-/** Buyer order row returned by `GET /api/v1/order/batch/:id`. */
 type BatchOrder = {
   _id: string;
   buyerName: string;
@@ -52,7 +50,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function batchRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -124,10 +121,8 @@ export default function BatchOrdersPage(props: PageProps<
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrderFilterKey>("all");
 
-  // Buyer rows from this batch's orders API (statuses follow the batch).
   const [orders, setOrders] = useState<BatchOrder[]>([]);
 
-  // Fetch the batch header and this batch's buyer orders together.
   useEffect(() => {
     let cancelled = false;
 
@@ -147,7 +142,6 @@ export default function BatchOrdersPage(props: PageProps<
         if (!cancelled) {
           const message =
             err instanceof Error ? err.message : "Failed to load batch.";
-          // Invalid id (400) or unknown batch (404) → Next's not-found page.
           if (message.includes("Invalid batch id") || message.includes("Batch not found")) {
             setMissing(true);
           } else {
@@ -238,7 +232,6 @@ export default function BatchOrdersPage(props: PageProps<
 
   if (!batch) return null;
 
-  // This page is the owner's buyer list — deny other operators.
   if (!sessionPending && email && batch.operatorEmail !== email) {
     return (
       <div className="space-y-6">
@@ -305,7 +298,6 @@ export default function BatchOrdersPage(props: PageProps<
         Back to My Batches
       </Link>
 
-      {/* Batch header */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
@@ -324,7 +316,6 @@ export default function BatchOrdersPage(props: PageProps<
         </span>
       </header>
 
-      {/* Summary stat cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {statCards.map((stat) => (
           <div
@@ -342,7 +333,6 @@ export default function BatchOrdersPage(props: PageProps<
         ))}
       </div>
 
-      {/* Search + status filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative w-full sm:max-w-xs">
           <input
@@ -373,7 +363,6 @@ export default function BatchOrdersPage(props: PageProps<
         </div>
       </div>
 
-      {/* Buyer orders table */}
       {visibleOrders.length === 0 ? (
         <div className={statePanelClass}>
           <h2 className="text-base font-semibold text-zinc-900">

@@ -17,7 +17,6 @@ import { useSession } from "@/app/lib/auth-client";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-/** Aggregated dashboard numbers from `GET /api/v1/operator/stats`. */
 type Stats = {
   totalBatches: number;
   openBatches: number;
@@ -25,7 +24,6 @@ type Stats = {
   totalRevenue: number;
 };
 
-/** Batch row from `GET /api/v1/batch?operatorEmail=…` (chart only needs these). */
 type ChartBatch = {
   _id: string;
   title: string;
@@ -44,7 +42,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -61,7 +58,6 @@ const statePanelClass =
 
 const statCardClass = "rounded-xl border border-zinc-200 bg-white p-4 shadow-sm";
 
-/** Keeps X-axis labels readable on both mobile and desktop. */
 const shortenLabel = (value: string, max = 18) =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
 
@@ -69,7 +65,6 @@ export default function OperatorDashboardPage() {
   const { data: session, isPending } = useSession();
   const user = session?.user;
   const email = user?.email ?? null;
-  // Primitive so it's a safe effect dependency (a session object identity may change).
   const sessionVerified = typeof user?.isVerified === "boolean" ? user.isVerified : undefined;
 
   const [stats, setStats] = useState<Stats | null>(null);
@@ -77,10 +72,8 @@ export default function OperatorDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  // null = not known yet (session didn't carry it and the lookup failed).
   const [verified, setVerified] = useState<boolean | null>(null);
 
-  // Verification first (from the session), then the backend's aggregated stats.
   useEffect(() => {
     if (isPending || !email) return;
     let cancelled = false;
@@ -89,8 +82,6 @@ export default function OperatorDashboardPage() {
       setLoading(true);
       setLoadError(null);
       try {
-        // The session usually carries isVerified; fall back to the users API
-        // when the session object doesn't include it.
         if (typeof sessionVerified === "boolean") {
           if (!cancelled) setVerified(sessionVerified);
         } else {
@@ -113,7 +104,6 @@ export default function OperatorDashboardPage() {
 
         if (!cancelled) setStats(data);
 
-        // Batches feed the "Batch Sales Overview" chart below the cards.
         const batchList = await apiRequest<BatchListResponse>(
           `/api/v1/batch?operatorEmail=${encodeURIComponent(email)}&limit=50`
         );
@@ -165,7 +155,6 @@ export default function OperatorDashboardPage() {
       ]
     : [];
 
-  // One bar-pair per batch: what has sold vs. what is still available.
   const chartData = chartBatches.map((batch) => ({
     name: shortenLabel(batch.title || batch.cropName),
     sold: Math.max(batch.totalKg - batch.availableKg, 0),
@@ -180,8 +169,6 @@ export default function OperatorDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* `loading` only applies once there is an email to fetch for — signed-out
-          visitors fall through to the sign-in panel below. */}
       {isPending || (!!email && loading) ? (
         <div className={statePanelClass}>
           <p className="animate-pulse text-sm text-zinc-500">
@@ -237,7 +224,6 @@ export default function OperatorDashboardPage() {
             </p>
           </header>
 
-          {/* Summary stat cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {statCards.map((stat) => (
               <div key={stat.label} className={statCardClass}>
@@ -251,7 +237,6 @@ export default function OperatorDashboardPage() {
             ))}
           </div>
 
-          {/* Batch sales chart */}
           <section className="rounded-xl border border-zinc-200 bg-white p-5">
             <h2 className="text-base font-semibold text-zinc-900">
               Batch Sales Overview
@@ -317,7 +302,6 @@ export default function OperatorDashboardPage() {
             )}
           </section>
 
-          {/* Quick links */}
           <section className="space-y-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
               Quick Links

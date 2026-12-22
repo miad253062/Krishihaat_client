@@ -166,16 +166,12 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
   const router = useRouter();
   const { data: session, isPending } = useSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // null until we know whether an admin has blocked this account; only used
-  // when the session object itself doesn't carry `isBlocked`.
   const [fallbackBlocked, setFallbackBlocked] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!isPending && !session) router.replace("/login");
   }, [isPending, session, router]);
 
-  // The session usually carries `isBlocked`; fall back to the users API when
-  // it doesn't (same pattern as the operator overview).
   useEffect(() => {
     if (isPending || !session) return;
     if (typeof session.user.isBlocked === "boolean") return;
@@ -200,7 +196,6 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
             : undefined;
         if (!cancelled) setFallbackBlocked(match?.isBlocked === true);
       } catch {
-        // Fail open — the API still rejects blocked accounts with a 403.
         if (!cancelled) setFallbackBlocked(false);
       }
     })();
@@ -242,7 +237,6 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
     router.refresh();
   };
 
-  // Blocked accounts get no dashboard at all — just the notice and a way out.
   if (blocked) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4">

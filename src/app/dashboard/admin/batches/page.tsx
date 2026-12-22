@@ -6,7 +6,6 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 type BatchStatus = "open" | "dispatched" | "delivered" | "cancelled";
 
-/** Batch shape returned by `GET /api/v1/batch`. */
 type PlatformBatch = {
   _id: string;
   title: string;
@@ -28,7 +27,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Paginated list payload of `GET /api/v1/batch`. */
 type BatchListResponse = {
   batches: PlatformBatch[];
   total: number;
@@ -36,7 +34,6 @@ type BatchListResponse = {
   totalPages: number;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function batchRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -85,13 +82,11 @@ export default function AllBatchesPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
 
-  // Debounce the search before it reaches the API.
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput), 400);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  // Fetch from the live batches API with the active status + search.
   useEffect(() => {
     let cancelled = false;
 
@@ -152,7 +147,6 @@ export default function AllBatchesPage() {
         </p>
       </header>
 
-      {/* Quick summary */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {statCards.map((stat) => (
           <div
@@ -169,7 +163,6 @@ export default function AllBatchesPage() {
         ))}
       </div>
 
-      {/* Search + status filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative w-full sm:max-w-xs">
           <input
@@ -200,7 +193,6 @@ export default function AllBatchesPage() {
         </div>
       </div>
 
-      {/* Batches table / states */}
       {loading ? (
         <div className={statePanelClass}>
           <p className="animate-pulse text-sm text-zinc-500">

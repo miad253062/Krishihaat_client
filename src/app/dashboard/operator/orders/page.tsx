@@ -19,7 +19,6 @@ type OrderStatus =
 
 type PaymentStatus = "unpaid" | "paid" | "refund_pending";
 
-/** Buyer order across one of the operator's harvest batches. */
 type OperatorOrder = {
   _id: string;
   batchId: string;
@@ -32,7 +31,6 @@ type OperatorOrder = {
   totalAmount: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  /** Stripe checkout reference — absent on unpaid/failed orders. */
   tranId?: string;
   createdAt: string;
 };
@@ -43,7 +41,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -55,7 +52,6 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return body.data;
 }
 
-/** Paginated list payload of `GET /api/v1/batch` (filtered server-side). */
 type BatchListResponse = {
   batches: { _id: string; operatorEmail: string }[];
 };
@@ -88,7 +84,6 @@ export default function OperatorOrdersPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [page, setPage] = useState(1);
 
-  // This operator's batches first, then every buyer order across them.
   useEffect(() => {
     if (isPending || !email) return;
     let cancelled = false;
@@ -109,7 +104,6 @@ export default function OperatorOrdersPage() {
           )
         );
 
-        // One flat list, newest order first.
         const merged = perBatch
           .flat()
           .sort(
@@ -150,8 +144,6 @@ export default function OperatorOrdersPage() {
         </p>
       </header>
 
-      {/* `loading` only applies once there is an email to fetch for — signed-out
-          visitors fall through to the sign-in panel below. */}
       {isPending || (!!email && loading) ? (
         <div className={statePanelClass}>
           <p className="animate-pulse text-sm text-zinc-500">
@@ -204,7 +196,6 @@ export default function OperatorOrdersPage() {
         </div>
       ) : (
         <>
-          {/* Orders table — page X of the full, newest-first list */}
           <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500">
@@ -249,7 +240,6 @@ export default function OperatorOrdersPage() {
             </table>
           </div>
 
-          {/* Pagination */}
           {orders.length > PAGE_SIZE && (
             <nav
               aria-label="Orders pagination"

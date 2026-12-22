@@ -8,7 +8,6 @@ import { inputClass } from "@/components/formStyles";
 type UserRole = "user" | "operator" | "admin";
 type RoleFilter = "all" | UserRole;
 
-/** Matches the `user` document returned by GET /api/v1/user. */
 type UserDocument = {
   _id: string;
   name: string;
@@ -35,7 +34,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the Manage Users API and resolves with `data`, or throws the server message. */
 async function userRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -124,7 +122,6 @@ export default function ManageUsersPage() {
     };
   }, [reloadKey]);
 
-  // Fade the inline message out so it never goes stale.
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 3000);
@@ -147,12 +144,10 @@ export default function ManageUsersPage() {
     return matchesSearch && matchesRole;
   });
 
-  /** The signed-in admin's own row — its role/status controls stay locked. */
   const isSelfRow = (user: UserDocument) =>
     !!sessionUser &&
     (user._id === sessionUser.id || user.email === sessionUser.email);
 
-  /** Tells the API who is calling so it can refuse self role changes / self-blocking. */
   const patchHeaders = () => ({
     "Content-Type": "application/json",
     ...(sessionUser
@@ -278,7 +273,6 @@ export default function ManageUsersPage() {
         </p>
       </header>
 
-      {/* Quick stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: "Total Users", value: total },
@@ -300,7 +294,6 @@ export default function ManageUsersPage() {
         ))}
       </div>
 
-      {/* Search + role filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <input
           type="search"
@@ -330,7 +323,6 @@ export default function ManageUsersPage() {
         </div>
       </div>
 
-      {/* Users table */}
       <section className={`${panelClass} min-w-0`}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-zinc-900">

@@ -9,7 +9,6 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const RECENT_ORDERS_COUNT = 5;
 
-/** Buyer pre-order from `GET /api/v1/order/my?email=…`. */
 type OrderRecord = {
   _id: string;
   cropName: string;
@@ -21,7 +20,6 @@ type OrderRecord = {
   createdAt: string;
 };
 
-/** Payment row from `GET /api/v1/payment/my?email=…` (only the fields stats need). */
 type PaymentRecord = {
   amount: number;
   status: string;
@@ -33,7 +31,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -71,7 +68,6 @@ const statCardClass = "rounded-xl border border-zinc-200 bg-white p-4 shadow-sm"
 const titleCase = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ");
 
-/** Order states that still count as in progress. */
 const ACTIVE_STATUSES = ["pending", "confirmed", "dispatched"];
 
 export default function UserDashboardPage() {
@@ -85,7 +81,6 @@ export default function UserDashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // This buyer's orders and payments, fetched together (both newest-first).
   useEffect(() => {
     if (isPending || !email) return;
     let cancelled = false;
@@ -106,7 +101,6 @@ export default function UserDashboardPage() {
         if (cancelled) return;
 
         setOrders(Array.isArray(orderRows) ? orderRows : []);
-        // Only settled (VALID) payments count as money spent.
         setTotalSpent(
           (Array.isArray(paymentRows) ? paymentRows : [])
             .filter((payment) => payment.status === "VALID")
@@ -166,8 +160,6 @@ export default function UserDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* `loading` only applies once there is an email to fetch for — signed-out
-          visitors fall through to the sign-in panel below. */}
       {isPending || (!!email && loading) ? (
         <div className={statePanelClass}>
           <p className="animate-pulse text-sm text-zinc-500">
@@ -213,7 +205,6 @@ export default function UserDashboardPage() {
             </p>
           </header>
 
-          {/* Summary stat cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {statCards.map((stat) => (
               <div key={stat.label} className={statCardClass}>
@@ -227,7 +218,6 @@ export default function UserDashboardPage() {
             ))}
           </div>
 
-          {/* Recent orders */}
           <section className="rounded-xl border border-zinc-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -319,7 +309,6 @@ export default function UserDashboardPage() {
             )}
           </section>
 
-          {/* Quick links */}
           <section className="space-y-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
               Quick Links

@@ -17,7 +17,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-/** Calls the backend API and resolves with `data`, or throws the server message. */
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
@@ -31,7 +30,6 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
 
 type BatchStatus = "open" | "dispatched" | "delivered" | "cancelled";
 
-/** Batch shape returned by `GET /api/v1/batch/:id`. */
 type BatchDetail = {
   _id: string;
   title: string;
@@ -75,8 +73,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const [message, setMessage] = useState("");
   const [submittingNotice, setSubmittingNotice] = useState(false);
 
-  // Which user the buyer fields were already prefilled for (so a re-render or
-  // session refresh never clobbers edits the buyer already made).
   const prefilledForRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -88,7 +84,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
       try {
         const response = await fetch(`${API_BASE_URL}/api/v1/batch/${id}`);
 
-        // Invalid id (400) or unknown batch (404) → Next's not-found page.
         if (response.status === 400 || response.status === 404) {
           if (!cancelled) {
             setMissing(true);
@@ -105,13 +100,10 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
           throw new Error(body?.message || `Request failed (${response.status}).`);
         }
         if (!cancelled) {
-          // The harvest date counts as passed once its day is over
-          // (checked here — render must stay pure).
           const harvestDayEnd = new Date(body.data.harvestDate);
           harvestDayEnd.setHours(23, 59, 59, 999);
           setHarvestPassed(harvestDayEnd.getTime() < Date.now());
           setBatch(body.data);
-          // Start at the batch minimum so the stepper/input begin valid.
           setQuantity(body.data.minOrderKg);
         }
       } catch (err) {
@@ -132,10 +124,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
     };
   }, [id, reloadKey]);
 
-  // Prefill the buyer's saved delivery details from the BetterAuth profile
-  // (`session.user` carries the `phone` / `district` / `address` additional
-  // fields). Only fills fields the buyer hasn't touched, and only once per
-  // signed-in user, so everything stays editable before submitting.
   useEffect(() => {
     if (sessionPending) return;
 
@@ -195,7 +183,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const isPrivileged = role === "operator" || role === "admin";
   const needsLogin = !sessionPending && !signedIn;
 
-  // ---- Pre-order availability ----------------------------------------
   let blockReason: string | null = null;
   if (batch.status === "cancelled") {
     blockReason = "This batch was cancelled.";
@@ -212,15 +199,12 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const unavailable = blockReason !== null;
   const ctaDisabled = sessionPending || isPrivileged || unavailable;
 
-  // Buyer contact fields only appear when the pre-order button is usable.
   const showBuyerFields =
     !sessionPending && signedIn && !isPrivileged && !unavailable;
 
   const clamp = (v: number) =>
     Math.min(Math.max(v, batch.minOrderKg), batch.availableKg);
   const qty = unavailable ? 0 : clamp(quantity);
-  // Raw value shown in the input — the only reason to complain is a quantity
-  // outside [minOrderKg, availableKg] or a non-whole number.
   const quantityError: string | null =
     unavailable ||
     (Number.isInteger(quantity) &&
@@ -294,7 +278,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
   const fieldClass =
     "mt-2 w-full rounded-md border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-green-600 focus:outline-none";
 
-  // Signed-in buyer flow: validate, init the order, then hand off to Stripe.
   const handlePreorder = async () => {
     if (placing || !session?.user) return;
     setOrderError(null);
@@ -339,7 +322,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
         throw new Error(body?.message || `Request failed (${response.status}).`);
       }
 
-      // Full page hand-off to the Stripe Checkout hosted page.
       window.location.href = body.data.gatewayUrl;
     } catch (err) {
       setOrderError(
@@ -349,8 +331,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
     }
   };
 
-  // Shares a feedback/complaint notice about this batch with the backend;
-  // the batch details are copied onto the notice server-side.
   const handleSubmitNotice = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submittingNotice) return;
