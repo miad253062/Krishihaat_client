@@ -1,5 +1,5 @@
 "use client";
-import { authenticatedFetch } from "@/app/lib/api-client";
+
 import { useEffect, useState, type ChangeEvent } from "react";
 
 import { useSession } from "@/app/lib/auth-client";
@@ -35,7 +35,7 @@ type ApiResponse<T> = {
 };
 
 async function userRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await authenticatedFetch(path, init);
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !body?.success) {

@@ -1,5 +1,5 @@
 "use client";
-import { authenticatedFetch } from "@/app/lib/api-client";
+
 import { useEffect, useState } from "react";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -35,7 +35,7 @@ type BatchListResponse = {
 };
 
 async function batchRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await authenticatedFetch(path, init);
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !body?.success) {

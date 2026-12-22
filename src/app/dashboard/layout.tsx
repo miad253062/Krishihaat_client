@@ -26,7 +26,6 @@ import {
 
 import logo from "@/assets/images/logo.png";
 import { authClient, useSession } from "@/app/lib/auth-client";
-import { authenticatedFetch } from "@/app/lib/api-client";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 

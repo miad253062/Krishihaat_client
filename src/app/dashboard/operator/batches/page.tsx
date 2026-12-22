@@ -1,5 +1,5 @@
 "use client";
-import { authenticatedFetch } from "@/app/lib/api-client";
+
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { toast } from "react-toastify";
@@ -47,7 +47,7 @@ type BatchListResponse = {
 };
 
 async function batchRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await authenticatedFetch(path, init);
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !body?.success) {

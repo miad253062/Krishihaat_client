@@ -68,7 +68,7 @@ const actionButtonClass =
 
 const deleteButtonClass = `${actionButtonClass} hover:border-red-300 hover:text-red-600`;
 
-import { authenticatedFetch } from "@/app/lib/api-client";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 type ApiResponse<T> = {
   success: boolean;
@@ -77,7 +77,7 @@ type ApiResponse<T> = {
 };
 
 async function cropRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await authenticatedFetch(path, init);
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !body?.success) {
