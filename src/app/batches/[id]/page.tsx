@@ -73,7 +73,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
     "Feedback"
   );
   const [message, setMessage] = useState("");
-  const [submitted, setSubmitted] = useState(false);
   const [submittingNotice, setSubmittingNotice] = useState(false);
 
   // Which user the buyer fields were already prefilled for (so a re-render or
@@ -380,7 +379,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
           userEmail: user.email ?? "",
         }),
       });
-      setSubmitted(true);
       setMessage("");
       toast.success("Your notice has been submitted. Thank you!");
     } catch (err) {
@@ -689,53 +687,7 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
           <h2 className="text-lg font-bold tracking-tight text-zinc-900">
             Share Feedback or Report a Complaint
           </h2>
-          <form
-            className="mt-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const submit = async () => {
-                if (submittingNotice) return;
-                if (!message.trim()) {
-                  toast.error("Please write your notice before submitting.");
-                  return;
-                }
-                const user = session?.user;
-                if (!user) {
-                  toast.error("Please log in to submit a notice.");
-                  return;
-                }
-
-                setSubmittingNotice(true);
-                try {
-                  await apiRequest("/api/v1/feedback", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      batchId: batch._id,
-                      type: noticeType.toLowerCase(),
-                      message: message.trim(),
-                      userId: user.id,
-                      userName: user.name ?? "",
-                      userEmail: user.email ?? "",
-                    }),
-                  });
-                  setSubmitted(true);
-                  setMessage("");
-                  toast.success("Your notice has been submitted. Thank you!");
-                } catch (err) {
-                  toast.error(
-                    err instanceof Error
-                      ? err.message
-                      : "Failed to submit your notice."
-                  );
-                } finally {
-                  setSubmittingNotice(false);
-                }
-              };
-
-              void submit();
-            }}
-          >
+          <form className="mt-4" onSubmit={handleSubmitNotice}>
             <div className="flex gap-2">
               {(["Feedback", "Complaint"] as const).map((type) => (
                 <button
@@ -759,7 +711,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
               value={message}
               onChange={(e) => {
                 setMessage(e.target.value);
-                setSubmitted(false);
               }}
               placeholder="Write your honest experience with this harvest or farm operator..."
               className="mt-4 w-full rounded-md border border-zinc-300 px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-green-600 focus:outline-none"
@@ -768,13 +719,21 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
             <div className="mt-4 flex flex-wrap items-center gap-4">
               <button
                 type="submit"
-                className="rounded-md bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
+                disabled={sessionPending || needsLogin || submittingNotice}
+                className="rounded-md bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Submit Notice
+                {submittingNotice ? "Submitting…" : "Submit Notice"}
               </button>
-              {submitted && (
-                <p className="text-sm text-green-700">
-                  Thanks! Your notice UI is ready for backend connection.
+              {needsLogin && (
+                <p className="text-sm text-zinc-500">
+                  Please{" "}
+                  <Link
+                    href="/login"
+                    className="font-medium text-green-600 transition-colors hover:text-green-700"
+                  >
+                    log in
+                  </Link>{" "}
+                  to submit a notice.
                 </p>
               )}
             </div>
