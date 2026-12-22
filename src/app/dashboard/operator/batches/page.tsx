@@ -223,6 +223,15 @@ export default function OperatorBatchesPage() {
   const filtered =
     filter === "all" ? batches : batches.filter((b) => b.status === filter);
 
+  // Identifies the operator for the API's blocked-account guard (same
+  // X-User-* headers the Manage Users page sends).
+  const patchHeaders = () => ({
+    "Content-Type": "application/json",
+    ...(session?.user
+      ? { "X-User-Id": session.user.id, "X-User-Email": session.user.email }
+      : {}),
+  });
+
   const changeStatus = async (
     batch: OperatorBatch,
     status: BatchStatus,
@@ -234,7 +243,7 @@ export default function OperatorBatchesPage() {
         `/api/v1/batch/${batch._id}/status`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: patchHeaders(),
           body: JSON.stringify({ status }),
         }
       );
@@ -261,7 +270,7 @@ export default function OperatorBatchesPage() {
           `/api/v1/batch/${batch._id}/status`,
           {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: patchHeaders(),
             body: JSON.stringify({ status: "cancelled" }),
           }
         );
@@ -336,7 +345,7 @@ export default function OperatorBatchesPage() {
         `/api/v1/batch/${editBatch._id}`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: patchHeaders(),
           body: JSON.stringify({
             title: editForm.title.trim(),
             pricePerKg: Number(editForm.pricePerKg),

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  Ban,
   Boxes,
   CirclePlus,
   ClipboardList,
@@ -25,6 +26,8 @@ import {
 
 import logo from "@/assets/images/logo.png";
 import { authClient, useSession } from "@/app/lib/auth-client";
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 type NavItem = {
   href: string;
@@ -163,10 +166,49 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
   const router = useRouter();
   const { data: session, isPending } = useSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // null until we know whether an admin has blocked this account; only used
+  // when the session object itself doesn't carry `isBlocked`.
+  const [fallbackBlocked, setFallbackBlocked] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!isPending && !session) router.replace("/login");
   }, [isPending, session, router]);
+
+  // The session usually carries `isBlocked`; fall back to the users API when
+  // it doesn't (same pattern as the operator overview).
+  useEffect(() => {
+    if (isPending || !session) return;
+    if (typeof session.user.isBlocked === "boolean") return;
+    const email = session.user.email;
+    if (!email) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/v1/user?search=${encodeURIComponent(email)}`
+        );
+        const body = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          data?: { email?: string; isBlocked?: boolean }[];
+        } | null;
+        const match =
+          body?.success && Array.isArray(body.data)
+            ? body.data.find(
+                (item) => item.email?.toLowerCase() === email.toLowerCase()
+              )
+            : undefined;
+        if (!cancelled) setFallbackBlocked(match?.isBlocked === true);
+      } catch {
+        // Fail open — the API still rejects blocked accounts with a 403.
+        if (!cancelled) setFallbackBlocked(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isPending, session]);
 
   if (isPending || !session) {
     return (
@@ -177,6 +219,9 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
   }
 
   const user = session.user;
+  const sessionBlocked =
+    typeof user.isBlocked === "boolean" ? user.isBlocked : undefined;
+  const blocked = sessionBlocked ?? fallbackBlocked;
   const role = user.role?.trim() || "user";
   const items = navByRole[role] ?? navByRole.user;
   const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
@@ -196,6 +241,35 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
     router.push("/login");
     router.refresh();
   };
+
+  // Blocked accounts get no dashboard at all — just the notice and a way out.
+  if (blocked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4">
+        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-sm sm:p-8">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+          >
+            <Ban className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            Your account has been blocked by the admin.
+          </div>
+          <p className="mt-4 text-sm text-zinc-600">
+            You no longer have access to dashboard actions. If you believe this
+            is a mistake, please contact the administrator.
+          </p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-md bg-green-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-zinc-50">

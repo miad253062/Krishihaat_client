@@ -71,7 +71,7 @@ export default function LoginPage() {
     setSubmitting(true);
     setFormError(null);
     try {
-      const { error } = await authClient.signIn.email({
+      const { data, error } = await authClient.signIn.email({
         email: form.email.trim(),
         password: form.password,
       });
@@ -81,7 +81,11 @@ export default function LoginPage() {
         return;
       }
 
-      toast.success("Sign in successful! Welcome back.");
+      if (data?.user?.isBlocked === true) {
+        toast.warning("Your account has been blocked by the admin.");
+      } else {
+        toast.success("Sign in successful! Welcome back.");
+      }
       console.log("[KrishiHaat] Sign-in successful:", form.email.trim());
       router.push("/");
       router.refresh();
