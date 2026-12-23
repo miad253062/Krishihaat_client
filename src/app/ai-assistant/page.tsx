@@ -5,7 +5,8 @@ import { Send, Sparkles } from "lucide-react";
 
 import { inputClass } from "@/components/formStyles";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
+const API_BASE_URL = "";
 
 const QUICK_PROMPTS = [
   "Which fresh crops are available right now?",
@@ -27,7 +28,7 @@ type ChatMessage = {
 
 // Asks the server's harvest assistant and returns its reply text.
 async function askAssistant(message: string): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/ai/harvest-assistant`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/ai/harvest-assistant`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message }),
