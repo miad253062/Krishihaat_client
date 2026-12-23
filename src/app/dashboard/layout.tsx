@@ -187,7 +187,8 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
     (async () => {
       try {
         const response = await fetch(
-          `${API_BASE_URL}/api/v1/user?search=${encodeURIComponent(email)}`
+          `${API_BASE_URL}/api/v1/user?search=${encodeURIComponent(email)}`,
+          { credentials: "include" }
         );
         const body = (await response.json().catch(() => null)) as {
           success?: boolean;

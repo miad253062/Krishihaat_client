@@ -100,7 +100,9 @@ export default function OperatorOrdersPage() {
 
         const perBatch = await Promise.all(
           batches.map((batch) =>
-            apiRequest<OperatorOrder[]>(`/api/v1/order/batch/${batch._id}`)
+            apiRequest<OperatorOrder[]>(`/api/v1/order/batch/${batch._id}`, {
+              credentials: "include",
+            })
           )
         );
 

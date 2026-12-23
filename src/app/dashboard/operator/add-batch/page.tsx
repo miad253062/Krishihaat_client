@@ -194,6 +194,7 @@ export default function AddBatchPage() {
       await apiRequest(`/api/v1/batch`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           cropId: form.cropId,
           title: form.title.trim(),

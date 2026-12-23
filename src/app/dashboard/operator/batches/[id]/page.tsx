@@ -132,7 +132,9 @@ export default function BatchOrdersPage(props: PageProps<
       try {
         const [batchData, orderData] = await Promise.all([
           batchRequest<BatchSummary>(`/api/v1/batch/${id}`),
-          batchRequest<BatchOrder[]>(`/api/v1/order/batch/${id}`),
+          batchRequest<BatchOrder[]>(`/api/v1/order/batch/${id}`, {
+            credentials: "include",
+          }),
         ]);
         if (!cancelled) {
           setBatch(batchData);

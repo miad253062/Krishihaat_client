@@ -90,12 +90,12 @@ export default function UserDashboardPage() {
       setLoadError(null);
       try {
         const [orderRows, paymentRows] = await Promise.all([
-          apiRequest<OrderRecord[]>(
-            `/api/v1/order/my?email=${encodeURIComponent(email)}`
-          ),
-          apiRequest<PaymentRecord[]>(
-            `/api/v1/payment/my?email=${encodeURIComponent(email)}`
-          ),
+          apiRequest<OrderRecord[]>("/api/v1/order/my", {
+            credentials: "include",
+          }),
+          apiRequest<PaymentRecord[]>("/api/v1/payment/my", {
+            credentials: "include",
+          }),
         ]);
 
         if (cancelled) return;

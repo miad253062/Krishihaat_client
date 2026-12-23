@@ -41,8 +41,8 @@ type ApiResponse<T> = {
   data: T;
 };
 
-async function orderRequest<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`);
+async function orderRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
   const body = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !body?.success) {
@@ -117,9 +117,9 @@ export default function MyOrdersPage() {
       setLoading(true);
       setLoadError(null);
       try {
-        const data = await orderRequest<MyOrder[]>(
-          `/api/v1/order/my?email=${encodeURIComponent(email)}`
-        );
+        const data = await orderRequest<MyOrder[]>("/api/v1/order/my", {
+          credentials: "include",
+        });
         if (!cancelled) setOrders(Array.isArray(data) ? data : []);
       } catch (err) {
         if (!cancelled) {

@@ -194,6 +194,7 @@ export default function ManageCropsPage() {
       const created = await cropRequest<CropDocument>("/api/v1/crop", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           name: form.name.trim(),
           category: form.category,
@@ -224,6 +225,7 @@ export default function ManageCropsPage() {
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
+          credentials: "include",
           body: JSON.stringify({ isActive: !crop.isActive }),
         }
       );
@@ -250,6 +252,7 @@ export default function ManageCropsPage() {
     try {
       await cropRequest<null>(`/api/v1/crop/${crop._id}`, {
         method: "DELETE",
+        credentials: "include",
       });
       setCrops((prev) => prev.filter((item) => item._id !== crop._id));
       setConfirmDelete(null);

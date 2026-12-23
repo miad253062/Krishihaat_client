@@ -85,7 +85,8 @@ export default function AdminTransactionsPage() {
       setLoadError(null);
       try {
         const data = await paymentRequest<PlatformPayment[]>(
-          "/api/v1/payment"
+          "/api/v1/payment",
+          { credentials: "include" }
         );
         if (!cancelled) setPayments(Array.isArray(data) ? data : []);
       } catch (err) {

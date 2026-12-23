@@ -89,7 +89,9 @@ export default function AdminDashboardPage() {
       setLoading(true);
       setLoadError(null);
       try {
-        const data = await apiRequest<AdminStats>("/api/v1/admin/stats");
+        const data = await apiRequest<AdminStats>("/api/v1/admin/stats", {
+          credentials: "include",
+        });
         if (!cancelled) setStats(data);
       } catch (err) {
         if (!cancelled) {

@@ -78,9 +78,9 @@ export default function PaymentHistoryPage() {
       setLoading(true);
       setLoadError(null);
       try {
-        const data = await apiRequest<PaymentRecord[]>(
-          `/api/v1/payment/my?email=${encodeURIComponent(email)}`
-        );
+        const data = await apiRequest<PaymentRecord[]>("/api/v1/payment/my", {
+          credentials: "include",
+        });
         if (!cancelled) setPayments(Array.isArray(data) ? data : []);
       } catch (err) {
         if (!cancelled) {

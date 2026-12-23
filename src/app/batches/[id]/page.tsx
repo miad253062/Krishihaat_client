@@ -304,6 +304,7 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
       const response = await fetch(`${API_BASE_URL}/api/v1/order/init`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           batchId: batch._id,
           quantityKg: quantity,

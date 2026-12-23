@@ -88,7 +88,9 @@ export default function OperatorDashboardPage() {
           try {
             const users = await apiRequest<
               { email: string; isVerified?: boolean }[]
-            >(`/api/v1/user?search=${encodeURIComponent(email)}`);
+            >(`/api/v1/user?search=${encodeURIComponent(email)}`, {
+              credentials: "include",
+            });
             const match = users.find(
               (item) => item.email?.toLowerCase() === email.toLowerCase()
             );
@@ -99,7 +101,8 @@ export default function OperatorDashboardPage() {
         }
 
         const data = await apiRequest<Stats>(
-          `/api/v1/operator/stats?operatorEmail=${encodeURIComponent(email)}`
+          `/api/v1/operator/stats?operatorEmail=${encodeURIComponent(email)}`,
+          { credentials: "include" }
         );
 
         if (!cancelled) setStats(data);

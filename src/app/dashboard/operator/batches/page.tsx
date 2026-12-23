@@ -150,7 +150,8 @@ export default function OperatorBatchesPage() {
         const orderLists = await Promise.all(
           list.map((batch) =>
             batchRequest<BatchOrderStatusOnly[]>(
-              `/api/v1/order/batch/${batch._id}`
+              `/api/v1/order/batch/${batch._id}`,
+              { credentials: "include" }
             ).catch(() => null)
           )
         );
@@ -225,6 +226,7 @@ export default function OperatorBatchesPage() {
       if (kind === "delete") {
         await batchRequest<null>(`/api/v1/batch/${batch._id}`, {
           method: "DELETE",
+          credentials: "include",
         });
         setBatches((prev) => prev.filter((item) => item._id !== batch._id));
         toast.success("Batch deleted.");
@@ -235,6 +237,7 @@ export default function OperatorBatchesPage() {
           {
             method: "PATCH",
             headers: patchHeaders(),
+            credentials: "include",
             body: JSON.stringify({ status }),
           }
         );
@@ -311,6 +314,7 @@ export default function OperatorBatchesPage() {
         {
           method: "PATCH",
           headers: patchHeaders(),
+          credentials: "include",
           body: JSON.stringify({
             title: editForm.title.trim(),
             pricePerKg: Number(editForm.pricePerKg),

@@ -120,7 +120,9 @@ export default function AllOrdersPage() {
       setLoadError(null);
       try {
         const [orderRows, batchList] = await Promise.all([
-          apiRequest<PlatformOrder[]>("/api/v1/order"),
+          apiRequest<PlatformOrder[]>("/api/v1/order", {
+            credentials: "include",
+          }),
           apiRequest<BatchListResponse>("/api/v1/batch?limit=200"),
         ]);
 

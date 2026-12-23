@@ -102,7 +102,9 @@ export default function ManageUsersPage() {
       setLoading(true);
       setLoadError(null);
       try {
-        const data = await userRequest<UserDocument[]>("/api/v1/user");
+        const data = await userRequest<UserDocument[]>("/api/v1/user", {
+          credentials: "include",
+        });
         if (!cancelled) setUsers(data);
       } catch (err) {
         if (!cancelled) {
@@ -170,6 +172,7 @@ export default function ManageUsersPage() {
         {
           method: "PATCH",
           headers: patchHeaders(),
+          credentials: "include",
           body: JSON.stringify({ role }),
         }
       );
@@ -200,6 +203,7 @@ export default function ManageUsersPage() {
         {
           method: "PATCH",
           headers: patchHeaders(),
+          credentials: "include",
           body: JSON.stringify({ isBlocked: !user.isBlocked }),
         }
       );
@@ -232,6 +236,7 @@ export default function ManageUsersPage() {
         {
           method: "PATCH",
           headers: patchHeaders(),
+          credentials: "include",
           body: JSON.stringify({ isVerified: !user.isVerified }),
         }
       );
