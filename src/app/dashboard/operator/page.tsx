@@ -15,7 +15,8 @@ import {
 
 import { useSession } from "@/app/lib/auth-client";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
+const API_BASE_URL = "";
 
 type Stats = {
   totalBatches: number;

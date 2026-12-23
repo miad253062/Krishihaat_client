@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
+const API_BASE_URL = "";
 
 const NOTICE_COUNT = 10;
 

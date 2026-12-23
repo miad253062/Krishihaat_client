@@ -7,7 +7,8 @@ import { Search } from "lucide-react";
 import { districtsByDivision } from "@/app/lib/districts";
 import BatchCard, { type HarvestBatch } from "@/components/BatchCard";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
+const API_BASE_URL = "";
 
 const CATEGORIES = [
   "All",

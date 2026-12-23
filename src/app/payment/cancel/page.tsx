@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { XCircle } from "lucide-react";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
+const API_BASE_URL = "";
 
 const panelClass =
   "w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-8 text-center shadow-sm";
