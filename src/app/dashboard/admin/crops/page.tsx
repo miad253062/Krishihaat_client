@@ -100,6 +100,8 @@ export default function ManageCropsPage() {
     id: string;
     action: "toggle" | "delete";
   } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<CropDocument | null>(null);
+  const [confirmDeleting, setConfirmDeleting] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const uploadIdRef = useRef(0);
@@ -130,6 +132,17 @@ export default function ManageCropsPage() {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !confirmDeleting) {
+        setConfirmDelete(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmDelete, confirmDeleting]);
 
   const update = (patch: Partial<CropForm>) => {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -233,16 +246,19 @@ export default function ManageCropsPage() {
 
   const deleteCrop = async (crop: CropDocument) => {
     setPendingRow({ id: crop._id, action: "delete" });
+    setConfirmDeleting(true);
     try {
       await cropRequest<null>(`/api/v1/crop/${crop._id}`, {
         method: "DELETE",
       });
       setCrops((prev) => prev.filter((item) => item._id !== crop._id));
+      setConfirmDelete(null);
       toast.success(`${crop.name} deleted.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete crop.");
     } finally {
       setPendingRow(null);
+      setConfirmDeleting(false);
     }
   };
 
@@ -550,7 +566,7 @@ export default function ManageCropsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void deleteCrop(crop)}
+                          onClick={() => setConfirmDelete(crop)}
                           disabled={pendingRow?.id === crop._id}
                           className={`${deleteButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
                         >
@@ -565,6 +581,58 @@ export default function ManageCropsPage() {
           </div>
         </section>
       </div>
+
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !confirmDeleting) {
+              setConfirmDelete(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-crop-heading"
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="delete-crop-heading"
+              className="text-lg font-bold text-zinc-900"
+            >
+              Delete this crop?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+              <span className="font-medium text-zinc-900">
+                {confirmDelete.name}
+              </span>{" "}
+              will be permanently removed from the crop master list. Batches
+              already using it are not affected, but it can no longer be picked
+              for new batches. This cannot be undone.
+            </p>
+
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                disabled={confirmDeleting}
+                className="rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-50"
+              >
+                Keep Crop
+              </button>
+              <button
+                type="button"
+                onClick={() => void deleteCrop(confirmDelete)}
+                disabled={confirmDeleting}
+                className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {confirmDeleting ? "Deleting…" : "Delete Crop"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -67,6 +67,11 @@ const navByRole: Record<string, NavItem[]> = {
     { href: "/dashboard/admin/crops", label: "Manage Crops", icon: Sprout },
     { href: "/dashboard/admin/batches", label: "All Batches", icon: Package },
     { href: "/dashboard/admin/orders", label: "All Orders", icon: ListOrdered },
+    {
+      href: "/dashboard/admin/transactions",
+      label: "Transactions",
+      icon: CreditCard,
+    },
     { href: "/dashboard/profile", label: "My Profile", icon: User },
   ],
 };

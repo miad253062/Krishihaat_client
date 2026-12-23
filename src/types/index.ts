@@ -29,12 +29,14 @@ export type ProfileUser = {
   district?: string | null;
   upazila?: string | null;
   address?: string | null;
+  farmName?: string | null;
 };
 export type ProfileForm = {
   name: string;
   district: string;
   upazila: string;
   deliveryAddress: string;
+  farmName: string;
 };
 
 export type AvatarUser = {

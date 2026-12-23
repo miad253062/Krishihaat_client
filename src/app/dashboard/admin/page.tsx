@@ -20,6 +20,7 @@ type AdminStats = {
   totalBuyers: number;
   totalOperators: number;
   verifiedOperators: number;
+  pendingOperators: number;
   blockedUsers: number;
   totalCrops: number;
   activeCrops: number;
@@ -134,6 +135,12 @@ export default function AdminDashboardPage() {
             tone: "text-zinc-900",
           },
           {
+            label: "Pending Operators",
+            value: (stats.pendingOperators ?? 0).toLocaleString(),
+            subtitle: "awaiting admin verification",
+            tone: "text-amber-600",
+          },
+          {
             label: "Total Crops",
             value: stats.totalCrops.toLocaleString(),
             subtitle: `${stats.activeCrops.toLocaleString()} active`,
@@ -194,7 +201,7 @@ export default function AdminDashboardPage() {
             </p>
           </header>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {statCards.map((stat) => (
               <div key={stat.label} className={statCardClass}>
                 <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">

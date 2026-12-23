@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 
 import { authClient } from "@/app/lib/auth-client";
 import { toast } from "react-toastify";
@@ -24,6 +24,13 @@ const initialState: LoginForm = {
   password: "",
 };
 
+/** Only allow same-origin paths so the redirect can't leave the site. */
+const resolveCallbackUrl = (value: string | null): string | null => {
+  if (!value) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+};
+
 function validate(form: LoginForm): LoginFieldErrors {
   const errors: LoginFieldErrors = {};
 
@@ -41,8 +48,9 @@ function validate(form: LoginForm): LoginFieldErrors {
   return errors;
 }
 
-export default function LoginPage() {
+function LoginCard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [form, setForm] = useState<LoginForm>(initialState);
   const [errors, setErrors] = useState<LoginFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -87,7 +95,16 @@ export default function LoginPage() {
         toast.success("Sign in successful! Welcome back.");
       }
       console.log("[KrishiHaat] Sign-in successful:", form.email.trim());
-      router.push("/");
+      const role = (data?.user?.role ?? "user").trim().toLowerCase();
+      const roleDashboard =
+        role === "admin"
+          ? "/dashboard/admin"
+          : role === "operator"
+            ? "/dashboard/operator"
+            : "/dashboard/user";
+      router.push(
+        resolveCallbackUrl(searchParams.get("callbackUrl")) ?? roleDashboard
+      );
       router.refresh();
     } catch (err) {
       console.error("[KrishiHaat] Sign-in request failed:", err);
@@ -98,7 +115,13 @@ export default function LoginPage() {
   };
 
   const handleGoogleLogin = async() => {
-    await authClient.signIn.social({ provider: "google" });
+    await authClient.signIn.social({
+      provider: "google",
+      // After Google sign-in the proxy resolves /dashboard to the caller's
+      // role dashboard when no explicit callbackUrl was provided.
+      callbackURL:
+        resolveCallbackUrl(searchParams.get("callbackUrl")) ?? "/dashboard",
+    });
   };
 
   const fieldError = (field: LoginFieldKey) =>
@@ -217,5 +240,21 @@ export default function LoginPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex flex-1 items-center justify-center bg-zinc-50 px-4 py-10 sm:py-14">
+          <div className={cardClass}>
+            <p className="animate-pulse text-sm text-zinc-500">Loading…</p>
+          </div>
+        </main>
+      }
+    >
+      <LoginCard />
+    </Suspense>
   );
 }

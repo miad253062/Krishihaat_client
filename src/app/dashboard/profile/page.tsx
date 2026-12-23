@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -71,11 +72,13 @@ export default function ProfilePage() {
 }
 
 function ProfileForm({ user }: { user: SessionProfileUser }) {
+  const router = useRouter();
   const [form, setForm] = useState<ProfileFormState>(() => ({
     name: user.name ?? "",
     district: user.district ?? "",
     upazila: user.upazila ?? "",
     deliveryAddress: user.address ?? "",
+    farmName: user.farmName ?? "",
     phone: user.phone || MOCK_PHONE,
   }));
   const [error, setError] = useState<string | null>(null);
@@ -169,6 +172,7 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
         upazila: form.upazila.trim(),
         address: form.deliveryAddress.trim(),
       };
+      if (role === "operator") payload.farmName = form.farmName.trim();
       if (photoUrl !== null) payload.image = photoUrl;
 
       const { error: updateError } = await authClient.updateUser(payload);
@@ -180,6 +184,8 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
       }
 
       toast.success("Profile updated successfully!");
+      // Refresh server-rendered data so the navbar reflects the new profile.
+      router.refresh();
     } catch (err) {
       console.error("[KrishiHaat] Profile update failed:", err);
       setError("Something went wrong. Please try again.");
@@ -329,6 +335,24 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
                     className={inputClass}
                   />
                 </div>
+
+                {role === "operator" && (
+                  <div className="space-y-1.5 md:col-span-2">
+                    <label htmlFor="farmName" className={labelClass}>
+                      Farm / Group Name
+                    </label>
+                    <input
+                      id="farmName"
+                      type="text"
+                      placeholder="e.g. Green Valley Farm"
+                      value={form.farmName}
+                      onChange={(event) =>
+                        setField("farmName", event.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                )}
               </div>
             </div>
 

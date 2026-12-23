@@ -128,7 +128,7 @@ export default function OperatorBatchesPage() {
   const [editSubmitting, setEditSubmitting] = useState(false);
 
   const [confirm, setConfirm] = useState<{
-    kind: "cancel" | "delete";
+    kind: "cancel" | "delete" | "dispatched" | "delivered";
     batch: OperatorBatch;
   } | null>(null);
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
@@ -216,58 +216,38 @@ export default function OperatorBatchesPage() {
       : {}),
   });
 
-  const changeStatus = async (
-    batch: OperatorBatch,
-    status: BatchStatus,
-    message: string
-  ) => {
-    setPendingRow({ id: batch._id, action: status });
-    try {
-      const updated = await batchRequest<OperatorBatch>(
-        `/api/v1/batch/${batch._id}/status`,
-        {
-          method: "PATCH",
-          headers: patchHeaders(),
-          body: JSON.stringify({ status }),
-        }
-      );
-      setBatches((prev) =>
-        prev.map((item) => (item._id === updated._id ? updated : item))
-      );
-      toast.success(message);
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to update batch status."
-      );
-    } finally {
-      setPendingRow(null);
-    }
-  };
-
   const runConfirm = async () => {
     if (!confirm) return;
     const { kind, batch } = confirm;
     setConfirmSubmitting(true);
+    setPendingRow({ id: batch._id, action: kind });
     try {
-      if (kind === "cancel") {
-        const updated = await batchRequest<OperatorBatch>(
-          `/api/v1/batch/${batch._id}/status`,
-          {
-            method: "PATCH",
-            headers: patchHeaders(),
-            body: JSON.stringify({ status: "cancelled" }),
-          }
-        );
-        setBatches((prev) =>
-          prev.map((item) => (item._id === updated._id ? updated : item))
-        );
-        toast.success("Batch cancelled.");
-      } else {
+      if (kind === "delete") {
         await batchRequest<null>(`/api/v1/batch/${batch._id}`, {
           method: "DELETE",
         });
         setBatches((prev) => prev.filter((item) => item._id !== batch._id));
         toast.success("Batch deleted.");
+      } else {
+        const status = kind === "cancel" ? "cancelled" : kind;
+        const updated = await batchRequest<OperatorBatch>(
+          `/api/v1/batch/${batch._id}/status`,
+          {
+            method: "PATCH",
+            headers: patchHeaders(),
+            body: JSON.stringify({ status }),
+          }
+        );
+        setBatches((prev) =>
+          prev.map((item) => (item._id === updated._id ? updated : item))
+        );
+        toast.success(
+          kind === "cancel"
+            ? "Batch cancelled."
+            : kind === "dispatched"
+              ? "Batch marked as dispatched."
+              : "Batch marked as delivered."
+        );
       }
       setConfirm(null);
     } catch (err) {
@@ -276,6 +256,7 @@ export default function OperatorBatchesPage() {
       );
     } finally {
       setConfirmSubmitting(false);
+      setPendingRow(null);
     }
   };
 
@@ -572,19 +553,12 @@ export default function OperatorBatchesPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                void changeStatus(
-                                  batch,
-                                  "dispatched",
-                                  "Batch marked as dispatched."
-                                )
+                                setConfirm({ kind: "dispatched", batch })
                               }
                               disabled={busy}
                               className={actionButtonClass}
                             >
-                              {busy &&
-                              pendingRow?.action === "dispatched"
-                                ? "Working…"
-                                : "Mark Dispatched"}
+                              Mark Dispatched
                             </button>
                             <button
                               type="button"
@@ -600,18 +574,12 @@ export default function OperatorBatchesPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              void changeStatus(
-                                batch,
-                                "delivered",
-                                "Batch marked as delivered."
-                              )
+                              setConfirm({ kind: "delivered", batch })
                             }
                             disabled={busy}
                             className={actionButtonClass}
                           >
-                            {busy && pendingRow?.action === "delivered"
-                              ? "Working…"
-                              : "Mark Delivered"}
+                            Mark Delivered
                           </button>
                         )}
                         <Link
@@ -832,12 +800,20 @@ export default function OperatorBatchesPage() {
             >
               {confirm.kind === "cancel"
                 ? "Cancel this batch?"
-                : "Delete this batch?"}
+                : confirm.kind === "delete"
+                  ? "Delete this batch?"
+                  : confirm.kind === "dispatched"
+                    ? "Mark as dispatched?"
+                    : "Mark as delivered?"}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-zinc-600">
               {confirm.kind === "cancel"
                 ? "Pre-orders will stop immediately. Any paid orders against this batch will become Refund Pending. This cannot be undone."
-                : "This will permanently remove the batch and it can no longer be viewed by buyers. This cannot be undone."}
+                : confirm.kind === "delete"
+                  ? "This will permanently remove the batch and it can no longer be viewed by buyers. This cannot be undone."
+                  : confirm.kind === "dispatched"
+                    ? "The batch will move to Dispatched and all of its confirmed orders will be marked as dispatched too."
+                    : "The batch will be marked as Delivered and its dispatched orders will be marked as delivered too."}
             </p>
 
             <div className="mt-5 flex justify-end gap-3">
@@ -847,7 +823,9 @@ export default function OperatorBatchesPage() {
                 disabled={confirmSubmitting}
                 className="rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-50"
               >
-                Keep Batch
+                {confirm.kind === "cancel" || confirm.kind === "delete"
+                  ? "Keep Batch"
+                  : "Go back"}
               </button>
               <button
                 type="button"
@@ -856,14 +834,20 @@ export default function OperatorBatchesPage() {
                 className={`rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                   confirm.kind === "cancel"
                     ? "bg-amber-600 hover:bg-amber-700"
-                    : "bg-red-600 hover:bg-red-700"
+                    : confirm.kind === "delete"
+                      ? "bg-red-600 hover:bg-red-700"
+                      : "bg-green-600 hover:bg-green-700"
                 }`}
               >
                 {confirmSubmitting
                   ? "Working…"
                   : confirm.kind === "cancel"
                     ? "Cancel Batch"
-                    : "Delete Batch"}
+                    : confirm.kind === "delete"
+                      ? "Delete Batch"
+                      : confirm.kind === "dispatched"
+                        ? "Mark Dispatched"
+                        : "Mark Delivered"}
               </button>
             </div>
           </div>
