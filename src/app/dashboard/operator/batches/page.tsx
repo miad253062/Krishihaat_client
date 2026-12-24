@@ -522,12 +522,20 @@ export default function OperatorBatchesPage() {
                       ৳{batch.pricePerKg}/kg
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[batch.status]}`}
-                      >
-                        {batch.status.charAt(0).toUpperCase() +
-                          batch.status.slice(1)}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE[batch.status]}`}
+                        >
+                          {batch.status.charAt(0).toUpperCase() +
+                            batch.status.slice(1)}
+                        </span>
+                        {batch.status === "open" &&
+                          (batch.availableKg === 0 || soldKg >= batch.totalKg) && (
+                            <span className="inline-block whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-700">
+                              Sold Out
+                            </span>
+                          )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center justify-end gap-2">
