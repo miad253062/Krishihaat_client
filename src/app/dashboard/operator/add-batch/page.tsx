@@ -18,7 +18,6 @@ import {
   primaryButtonClass,
 } from "@/components/formStyles";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type CropOption = {
@@ -426,7 +425,6 @@ export default function AddBatchPage() {
               <div className="rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   {form.image && (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={form.image}
                       alt="Batch preview"

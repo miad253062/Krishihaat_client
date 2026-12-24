@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type VerifiedOrder = {

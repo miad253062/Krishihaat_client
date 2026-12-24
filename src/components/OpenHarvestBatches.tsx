@@ -5,7 +5,6 @@ import Link from "next/link";
 
 import BatchCard, { type HarvestBatch } from "./BatchCard";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type ApiBatch = {

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type PaymentStatus = "VALID" | "CANCELLED";

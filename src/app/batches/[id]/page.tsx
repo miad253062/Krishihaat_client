@@ -9,7 +9,6 @@ import { toast } from "react-toastify";
 import { useSession } from "@/app/lib/auth-client";
 import { districtsByDivision } from "@/app/lib/districts";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type ApiResponse<T> = {
@@ -388,7 +387,6 @@ export default function BatchDetailPage(props: PageProps<"/batches/[id]">) {
             <div className="relative overflow-hidden rounded-2xl">
               {batch.image ? (
                 <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={batch.image}
                     alt={batch.cropName}

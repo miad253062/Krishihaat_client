@@ -78,7 +78,6 @@ export default function BatchCard({
         transition={quick}
         className="relative h-40 overflow-hidden"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={batch.image}
           alt={batch.cropName}

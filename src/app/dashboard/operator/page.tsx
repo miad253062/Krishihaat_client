@@ -15,7 +15,6 @@ import {
 
 import { useSession } from "@/app/lib/auth-client";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type Stats = {

@@ -26,7 +26,6 @@ const registerClasses =
 function UserAvatar({ user }: { user: AvatarUser }) {
   if (user.image) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={user.image}
         alt={user.name ? `${user.name}'s profile photo` : "Profile photo"}

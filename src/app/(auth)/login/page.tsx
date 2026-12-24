@@ -24,7 +24,6 @@ const initialState: LoginForm = {
   password: "",
 };
 
-/** Only allow same-origin paths so the redirect can't leave the site. */
 const resolveCallbackUrl = (value: string | null): string | null => {
   if (!value) return null;
   if (!value.startsWith("/") || value.startsWith("//")) return null;
@@ -117,8 +116,6 @@ function LoginCard() {
   const handleGoogleLogin = async() => {
     await authClient.signIn.social({
       provider: "google",
-      // After Google sign-in the proxy resolves /dashboard to the caller's
-      // role dashboard when no explicit callbackUrl was provided.
       callbackURL:
         resolveCallbackUrl(searchParams.get("callbackUrl")) ?? "/dashboard",
     });

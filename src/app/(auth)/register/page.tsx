@@ -303,7 +303,6 @@ export default function RegisterPage() {
                 onChange={handleAvatarChange}
               />
               {avatarPreview ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={avatarPreview}
                   alt="Profile photo preview"

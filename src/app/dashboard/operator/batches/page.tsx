@@ -7,7 +7,6 @@ import { toast } from "react-toastify";
 import { useSession } from "@/app/lib/auth-client";
 import { inputClass, labelClass } from "@/components/formStyles";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type BatchStatus = "open" | "dispatched" | "delivered" | "cancelled";
@@ -490,7 +489,6 @@ export default function OperatorBatchesPage() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {batch.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={batch.image}
                             alt={batch.cropName}

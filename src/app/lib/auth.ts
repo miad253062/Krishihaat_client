@@ -14,8 +14,6 @@ export const auth = betterAuth({
     "https://krishihaat-client-teal.vercel.app",
     "http://localhost:3000",
   ],
-  // Production serves the API from a different *.vercel.app domain, so cookies
-  // must be SameSite=None to be sent on cross-site requests.
   advanced: {
     defaultCookieAttributes: {
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",

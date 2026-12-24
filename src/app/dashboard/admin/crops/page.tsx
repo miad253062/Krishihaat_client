@@ -68,7 +68,6 @@ const actionButtonClass =
 
 const deleteButtonClass = `${actionButtonClass} hover:border-red-300 hover:text-red-600`;
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type ApiResponse<T> = {
@@ -345,7 +344,6 @@ export default function ManageCropsPage() {
               <div className="rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   {form.image && (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={form.image}
                       alt="Crop preview"
@@ -519,7 +517,6 @@ export default function ManageCropsPage() {
                   <tr key={crop._id}>
                     <td className="px-3 py-3">
                       {crop.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={crop.image}
                           alt={crop.name}

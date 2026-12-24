@@ -26,7 +26,6 @@ type Notice = {
   text: string;
 };
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 type ApiResponse<T> = {

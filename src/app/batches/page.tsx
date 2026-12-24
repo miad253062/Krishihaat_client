@@ -7,7 +7,6 @@ import { Search } from "lucide-react";
 import { districtsByDivision } from "@/app/lib/districts";
 import BatchCard, { type HarvestBatch } from "@/components/BatchCard";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 const CATEGORIES = [
@@ -129,7 +128,6 @@ function BatchExplorer() {
       applyParams({ search: searchInput.trim() || null });
     }, 400);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput, search]);
 
   useEffect(() => {

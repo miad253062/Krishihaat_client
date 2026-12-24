@@ -10,7 +10,6 @@ function Avatar({ user, size }: { user: MenuUser; size: string }) {
   const initial = user.name?.trim().charAt(0).toUpperCase() || "?";
   if (user.image) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={user.image}
         alt=""

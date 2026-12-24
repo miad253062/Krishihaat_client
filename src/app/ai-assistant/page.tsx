@@ -5,7 +5,6 @@ import { Send, Sparkles } from "lucide-react";
 
 import { inputClass } from "@/components/formStyles";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 const QUICK_PROMPTS = [
@@ -26,7 +25,6 @@ type ChatMessage = {
   text: string;
 };
 
-// Asks the server's harvest assistant and returns its reply text.
 async function askAssistant(message: string): Promise<string> {
   const response = await fetch(`${API_BASE_URL}/api/v1/ai/harvest-assistant`, {
     method: "POST",
@@ -54,7 +52,6 @@ export default function AiAssistantPage() {
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Keep the newest message visible as the conversation grows.
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;

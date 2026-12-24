@@ -39,7 +39,6 @@ type ApiResponse<T> = {
   data: T;
 };
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {

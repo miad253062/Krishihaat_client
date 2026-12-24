@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { XCircle } from "lucide-react";
 
-// Same-origin: next.config.ts rewrites /api/v1/* to the API server.
 const API_BASE_URL = "";
 
 const panelClass =
@@ -29,8 +28,6 @@ function CancelContent() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tranId }),
     }).catch(() => {
-      // The card below stays accurate either way; the order simply remains
-      // pending until the next visit records it.
     });
   }, [tranId]);
 

@@ -184,7 +184,6 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
       }
 
       toast.success("Profile updated successfully!");
-      // Refresh server-rendered data so the navbar reflects the new profile.
       router.refresh();
     } catch (err) {
       console.error("[KrishiHaat] Profile update failed:", err);
@@ -213,7 +212,6 @@ function ProfileForm({ user }: { user: SessionProfileUser }) {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex min-w-0 items-center gap-4">
               {displayImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={displayImage}
                   alt="Profile photo"
